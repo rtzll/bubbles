@@ -50,7 +50,7 @@ function icon(h: H, paths: IconNode, size = 17) {
   )))
 }
 
-const change = (chat: Chat, patch: Partial<Chat>) => Msg.Change({ chat: { ...chat, ...patch } })
+const change = (patch: Partial<Omit<Chat, "lines">>) => Msg.Change({ patch })
 
 function tool(h: H, label: string, paths: IconNode, action: typeof Msg.Type) {
   return h.button.class("tool").attrs({ "aria-label": label, title: label })
@@ -68,17 +68,17 @@ function toolbar(h: H, s: State) {
   return h.header.children(
     h.h1.children(h.img.attrs({ src: import.meta.env.BASE_URL + "bubbles.svg", alt: "", width: "21", height: "20" }), "Bubbles"),
     s.previous ? tool(h, "Undo", Undo2, Msg.Undo()) : null,
-    !chat.stamp && chat.lines.length ? tool(h, "Add timestamp", Clock, change(chat, { stamp: "Today" })) : null,
+    !chat.stamp && chat.lines.length ? tool(h, "Add timestamp", Clock, change({ stamp: "Today" })) : null,
     h.label.class("select size").attr("title", "Text size").children("Aa",
       h.select.attr("aria-label", "Text size").value(String(chat.size))
-        .on("change", ({ value }) => change(chat, { size: Number(value) }))
+        .on("change", ({ value }) => change({ size: Number(value) }))
         .children(Array.from({ length: 10 }, (_, i) =>
           h.option.attr("value", String(i + 14)).children((i + 14) + " px"))),
     ),
     h.button.class("tool").attrs({ "aria-label": color, title: color })
-      .on("click", change(chat, { green: !chat.green }))
+      .on("click", change({ green: !chat.green }))
       .children(h.span.class("swatch", chat.green ? "green" : "")),
-    tool(h, chat.dark ? "Light mode" : "Dark mode", chat.dark ? Sun : Moon, change(chat, { dark: !chat.dark })),
+    tool(h, chat.dark ? "Light mode" : "Dark mode", chat.dark ? Sun : Moon, change({ dark: !chat.dark })),
   )
 }
 
@@ -100,9 +100,9 @@ function controls(h: H, s: State) {
         .value(String(s.time)).on("input", ({ value }) => Msg.Seek({ time: Number(value) })),
       h.label.class("select speed").attr("title", "Playback speed").children(chat.speed + "×",
         h.select.attr("aria-label", "Playback speed").value(String(chat.speed))
-          .on("change", ({ value }) => change(chat, { speed: Number(value) }))
+          .on("change", ({ value }) => change({ speed: Number(value) }))
           .children([0.5, 1, 1.5, 2].map(n => h.option.attr("value", String(n)).children(n + "×")))),
-      tool(h, "Typing dots", MessageCircleMore, change(chat, { typing: !chat.typing }))
+      tool(h, "Typing dots", MessageCircleMore, change({ typing: !chat.typing }))
         .attr("aria-pressed", chat.typing ? "true" : "false"),
       tool(h, "Stop playback", X, Msg.Stop()),
     ] : null,
@@ -161,7 +161,7 @@ function conversation(h: H, s: State) {
       .children(
         h.canvas.attr("aria-label", "Conversation").onMount(Paint({ chat, time: s.time, small: false })),
         s.time === null && chat.lines.length ? h.input.class("stamp", !chat.stamp ? "hidden-stamp" : "").attrs({ "aria-label": "Timestamp", maxlength: "26" })
-          .value(chat.stamp).on("input", ({ value }) => change(chat, { stamp: value })) : null,
+          .value(chat.stamp).on("input", ({ value }) => change({ stamp: value })) : null,
         s.time === null ? chat.lines.map((line, i) => bubble(h, line, i)) : null,
         !chat.lines.length ? h.button.class("first").on("click", Msg.Add({ index: 0, me: true }))
           .children(icon(h, Plus), "Write your first message") : null,

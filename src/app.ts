@@ -35,8 +35,10 @@ export const App = Html.component({
     model.playing && HtmlSubscription.onAnimationFrame(delta => Msg.Tick({ delta })),
   ],
   update: {
-    Change: ({ model }, { chat }) => ({
-      ...edited(model, chat), previous: model.previous, time: model.time, playing: model.playing,
+    Change: ({ model }, { patch }) => ({
+      ...edited(model, { ...current(model), ...patch }), time: model.time, playing: model.playing,
+      // Undo the move, deletion or reset without discarding settings edited since.
+      previous: model.previous && { ...model.previous, ...patch },
     }),
     Choose: ($, { index }) => $.evolve({
       library: { ...$.model.library, current: index }, previous: null, time: null, playing: false,

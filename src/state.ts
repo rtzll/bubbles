@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { Chat, Library } from "./chat"
@@ -14,7 +14,7 @@ export const State = Schema.Struct({
 export type State = typeof State.Type
 
 export const Msg = UiSchema.TaggedEnum({
-  Change: { chat: Chat },
+  Change: { patch: Chat.mapFields(fields => Struct.map(Struct.omit(fields, ["lines"]), Schema.optionalKey)) },
   Choose: { index: Schema.Number },
   Swap: { id: Schema.Number },
   Write: { id: Schema.Number, text: Schema.String },

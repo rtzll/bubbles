@@ -84,3 +84,22 @@ test("playback and scrubbing leave even empty fields intact on a narrow screen",
   await expect(message(page, 5)).toHaveValue("")
   await expect(message(page, 1)).toHaveValue("Got us a table for two tonight")
 })
+
+test("undoing a deletion keeps later timestamp and appearance edits", async ({ page, isMobile }) => {
+  const first = message(page, 1)
+  const remove = button(page, "Delete message").first()
+  if (isMobile) {
+    await first.tap()
+    await remove.tap()
+  } else {
+    await first.click()
+    await remove.click()
+  }
+  await expect(first).toHaveValue("Where? 🍷")
+  await page.getByLabel("Timestamp", { exact: true }).fill("Tomorrow")
+  await button(page, "Dark mode").click()
+  await button(page, "Undo").click()
+  await expect(first).toHaveValue("Got us a table for two tonight")
+  await expect(page.getByLabel("Timestamp", { exact: true })).toHaveValue("Tomorrow")
+  await expect(button(page, "Light mode")).toBeVisible()
+})
