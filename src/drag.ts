@@ -52,7 +52,9 @@ function attach(sheet: HTMLElement, send: (msg: typeof Msg.Type) => void) {
         mark.className = "drop-line"
         document.body.append(mark, ghost)
       }
-      ghost.style.transform = `translate3d(${dx}px,${dy}px,0)`
+      // Keep wide bubbles visible even when the finger travels past the other side.
+      const offset = Math.max(bounds.left - rect.left, Math.min(dx, bounds.right - rect.right))
+      ghost.style.transform = `translate3d(${offset}px,${dy}px,0)`
       const center = rect.top + rect.height / 2 + dy
       target = rects.filter((r, i) => i !== start && r.top + r.height / 2 < center).length
       flip = target === start && (bubble.classList.contains("me") ? -dx : dx) > bounds.width * .24

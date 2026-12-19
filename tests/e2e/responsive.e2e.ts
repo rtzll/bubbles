@@ -29,3 +29,18 @@ test("landscape controls fit and the selected example stays visible after rotati
   await expect(blank).toBeInViewport({ ratio: 1 })
   await expect(page.getByText("Write your first message")).toBeVisible()
 })
+
+test("a narrow phone keeps a dragged bubble onscreen", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.goto("/")
+  const first = page.getByLabel("Message 1")
+  await expect(first).toBeVisible()
+  const box = (await first.boundingBox())!
+  const y = box.y + box.height / 2
+  await page.mouse.move(box.x + box.width / 2, y)
+  await page.mouse.down()
+  await page.mouse.move(20, y, { steps: 5 })
+  await expect(page.locator(".ghost")).toBeInViewport({ ratio: 1 })
+  await page.mouse.up()
+  await expect(page.locator(".them textarea").first()).toHaveValue("Got us a table for two tonight")
+})
