@@ -55,7 +55,7 @@ test("a narrow phone has a full-width scrubber and keeps a dragged bubble onscre
   expect(progress).toBeCloseTo(0.5, 1)
 })
 
-test("long drafts keep a sharp canvas at both ends", async ({ page }) => {
+test("long drafts keep a sharp canvas at both ends and a recognizable thumbnail", async ({ page }) => {
   await page.goto("/")
   await page.getByLabel("Message 1").fill("A long conversation")
   await page.evaluate(() => {
@@ -65,6 +65,8 @@ test("long drafts keep a sharp canvas at both ends", async ({ page }) => {
     localStorage.setItem(key, JSON.stringify(library))
   })
   await page.reload()
+  const thumb = page.locator('.thumb[aria-current="true"] canvas')
+  await expect.poll(() => thumb.evaluate(c => c.clientWidth / c.clientHeight)).toBeGreaterThan(0.5)
   for (const n of [1, 250, 500, 1]) {
     const field = page.getByLabel("Message " + n, { exact: true })
     await field.scrollIntoViewIfNeeded()

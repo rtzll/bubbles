@@ -78,7 +78,8 @@ const Paint = Mount.make("Paint", { args: { chat: Chat, time: State.fields.time,
         }
       }
       time = position ?? scene.duration
-      if (small) draw(canvas, scene, time, Math.min(0.6, 8000 / scene.height))
+      // Show the opening messages instead of shrinking a long draft to a sliver.
+      if (small) draw(canvas, scene, time, 0.6, false, 0, Math.min(500, scene.height))
       else paint()
     })).pipe(Effect.ensuring(cleanup), Effect.as(Component.noop))
   },
