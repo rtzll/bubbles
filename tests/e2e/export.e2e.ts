@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { expect, test, type Page } from "@playwright/test"
+import { decompressFrames, parseGIF } from "gifuct-js"
 import { PNG } from "pngjs"
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
@@ -32,6 +33,26 @@ test("PNG contains both speakers, text and no extra row for an empty field", asy
   expect(pixel(90, 258)).toEqual([233, 233, 235])
   expect(pixel(585, 189)).toEqual([255, 255, 255])
   expect(data.some((value, i) => i % 4 === 0 && value < 60 && i > 200 * width * 4)).toBe(true)
+})
+
+test("looping GIF reveals the reply and respects double speed to the nearest centisecond", async ({ page }) => {
+  await button(page, "Play").click()
+  await button(page, "Pause").click()
+  await page.getByLabel("Playback speed").selectOption("2")
+  await button(page, "Typing dots").click()
+  const bytes = await download(page, "gif")
+  const gif = parseGIF(Uint8Array.from(bytes).buffer)
+  expect([gif.lsd.width, gif.lsd.height]).toEqual([780, 252])
+  expect(gif.frames).toContainEqual(expect.objectContaining({
+    application: expect.objectContaining({ id: "NETSCAPE2.0", blocks: new Uint8Array([1, 0, 0]) }),
+  }))
+  const frames = decompressFrames(gif, true)
+  expect(frames).toHaveLength(6)
+  const reply = (index: number) => frames[index].patch[(172 * 780 + 60) * 4]
+  expect(reply(0)).toBe(255)
+  expect(reply(5)).toBeLessThan(245)
+  // Two short messages on opposite sides, then a 2400ms hold.
+  expect(frames.reduce((sum, frame) => sum + frame.delay, 0)).toBe(1980)
 })
 
 test("a too-tall GIF fails gracefully and the next export works", async ({ page }) => {

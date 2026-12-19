@@ -25,6 +25,7 @@
     "@types/pngjs": "6.0.5",
     "cf": "1.1.0",
     "fast-check": "5.0.1",
+    "gifuct-js": "2.1.2",
     "pngjs": "7.0.0",
     "typescript": "6.0.3",
     "vite": "8.4.1"

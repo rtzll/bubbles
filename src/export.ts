@@ -5,7 +5,7 @@ import { Format } from "./state"
 import { draw, layout, type Scene } from "./render"
 
 // A long pause needs just one frame. Only sample motion during typing and arrivals.
-export function frames(scene: Pick<Scene, "boxes" | "chat">) {
+export function frames(scene: Pick<Scene, "chat" | "duration"> & { boxes: readonly { at: number; me: boolean }[] }) {
   const times = new Set([0])
   for (const { at, me } of scene.boxes.slice(1)) {
     if (!me && scene.chat.typing) {
@@ -13,7 +13,11 @@ export function frames(scene: Pick<Scene, "boxes" | "chat">) {
     }
     for (const offset of [0, 50, 100, 160, 230]) times.add(at + offset)
   }
-  return [...times].sort((a, b) => a - b)
+  // GIF stores centiseconds. Round boundaries so errors never accumulate across frames.
+  const boundary = (ms: number) => Math.round(ms / scene.chat.speed / 10) * 10
+  return [...times].sort((a, b) => a - b).map((at, i, sorted) => ({
+    at, delay: boundary(sorted[i + 1] ?? scene.duration) - boundary(at),
+  }))
 }
 
 export class ExportFailed extends Schema.TaggedError<ExportFailed>()("ExportFailed", {
@@ -25,14 +29,12 @@ const gif = Effect.fn("Bubbles.gif")(function*(canvas: HTMLCanvasElement, scene:
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!
   const encoder = yield* Effect.try(() => GIFEncoder())
   const scale = Math.min(2, 1700 / scene.height)
-  const times = frames(scene)
-  for (const [i, t] of times.entries()) {
+  for (const [i, { at, delay }] of frames(scene).entries()) {
     yield* Effect.try(() => {
-      draw(canvas, scene, t, scale)
+      draw(canvas, scene, at, scale)
       const { width, height } = canvas
       const { data } = ctx.getImageData(0, 0, width, height)
       const palette = quantize(data, 256)
-      const delay = ((times[i + 1] ?? scene.duration) - t) / scene.chat.speed
       encoder.writeFrame(applyPalette(data, palette), width, height, { palette, delay, repeat: 0 })
     })
     if (i % 3 === 0) yield* Effect.sleep(0)

@@ -57,14 +57,12 @@ test("typing starts after the previous message, even for short replies", () => {
 })
 
 test("GIF holds pauses and omits typing frames when disabled", () => {
-  const boxes = timeline(initial).events.map(event => ({
-    ...event, rows: [event.text], x: 0, y: 0, w: 1, h: 1,
-  }))
-  const times = frames({ chat: initial, boxes })
+  const { events: boxes, duration } = timeline(initial)
+  const times = frames({ chat: initial, boxes, duration }).map(frame => frame.at)
   expect(times[0]).toBe(0)
   expect(times).toContain(boxes[1].at - 800)
   expect(times.every((t, i) => !i || t > times[i-1])).toBe(true)
-  expect(frames({ chat: { ...initial, typing: false }, boxes })[1]).toBe(boxes[1].at)
+  expect(frames({ chat: { ...initial, typing: false }, boxes, duration })[1].at).toBe(boxes[1].at)
 })
 
 
