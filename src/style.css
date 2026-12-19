@@ -10,6 +10,11 @@
 }
 * { box-sizing: border-box }
 body, h1, h2, p { margin: 0 }
+.loading {
+  display: grid; justify-items: center; align-content: center; gap: 12px; min-height: 100svh;
+  font: 500 15px system-ui, sans-serif; color: #54545a;
+}
+#app:not(:empty) + .loading { display: none }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit }
 button, header, h1, .controls, nav, .strip, .select, .inline-tools { display: flex; align-items: center }
 button {
