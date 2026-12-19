@@ -70,17 +70,18 @@ function bubble(ctx: CanvasRenderingContext2D, w: number, h: number, tail: boole
   ctx.restore()
 }
 
-export function draw(canvas: HTMLCanvasElement, scene: Scene, time: number, scale: number, motion = true) {
-  const { chat, boxes, height, font, leading } = scene
+export function draw(canvas: HTMLCanvasElement, scene: Scene, time: number, scale: number,
+  motion = true, top = 0, height = scene.height) {
+  const { chat, boxes, font, leading } = scene
   const w = Math.round(width * scale), h = Math.round(height * scale)
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w
     canvas.height = h
   }
   const ctx = canvas.getContext("2d")!
-  ctx.setTransform(w / width, 0, 0, h / height, 0, 0)
+  ctx.setTransform(w / width, 0, 0, h / height, 0, -top * h / height)
   ctx.fillStyle = chat.dark ? "#000" : "#fff"
-  ctx.fillRect(0, 0, width, height)
+  ctx.fillRect(0, top, width, height)
   const received = chat.dark ? "#2d2d30" : "#e9e9eb"
   const sent = chat.green ? "#34c759" : "#087ffa"
   if (chat.stamp.trim()) {
@@ -99,6 +100,8 @@ export function draw(canvas: HTMLCanvasElement, scene: Scene, time: number, scal
   ctx.font = font
   for (const [i, box] of boxes.entries()) {
     const { x, y, w, h, rows, me, at } = box
+    if (y > top + height) break
+    if (y + h + 7 < top) continue
     if (at > time) {
       if (!me && chat.typing && at - time <= 800) {
         ctx.save()

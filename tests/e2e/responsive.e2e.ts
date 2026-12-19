@@ -54,3 +54,25 @@ test("a narrow phone has a full-width scrubber and keeps a dragged bubble onscre
   const progress = Number(await slider.inputValue()) / Number(await slider.getAttribute("max"))
   expect(progress).toBeCloseTo(0.5, 1)
 })
+
+test("long drafts keep a sharp canvas at both ends", async ({ page }) => {
+  await page.goto("/")
+  await page.getByLabel("Message 1").fill("A long conversation")
+  await page.evaluate(() => {
+    const key = "bubbles.studio.v4"
+    const library = JSON.parse(localStorage.getItem(key)!)
+    library.drafts[0].lines = Array.from({ length: 500 }, (_, id) => ({ id, me: true, text: "Hello" }))
+    localStorage.setItem(key, JSON.stringify(library))
+  })
+  await page.reload()
+  for (const n of [1, 250, 500, 1]) {
+    const field = page.getByLabel("Message " + n, { exact: true })
+    await field.scrollIntoViewIfNeeded()
+    await expect.poll(() => field.evaluate(el => {
+      const canvas = document.querySelector<HTMLCanvasElement>(".sheet canvas")!
+      const image = canvas.getBoundingClientRect()
+      const box = el.getBoundingClientRect()
+      return canvas.width >= image.width && image.top <= box.top && image.bottom >= box.bottom
+    })).toBe(true)
+  }
+})

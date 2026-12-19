@@ -43,8 +43,9 @@ function attach(sheet: HTMLElement, send: (msg: typeof Msg.Type) => void) {
         bubble.classList.add("drag-origin")
         ghost.width = Math.round(rect.width * scale)
         ghost.height = Math.round(rect.height * scale)
+        const painted = source.getBoundingClientRect()
         ghost.getContext("2d")!.drawImage(source,
-          (rect.left - bounds.left) * scale, (rect.top - bounds.top) * scale,
+          (rect.left - painted.left) * scale, (rect.top - painted.top) * scale,
           ghost.width, ghost.height, 0, 0, ghost.width, ghost.height)
         ghost.className = "ghost"
         ghost.style.cssText = `width:${rect.width}px;height:${rect.height}px;left:${rect.left}px;top:${rect.top}px`

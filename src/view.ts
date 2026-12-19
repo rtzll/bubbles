@@ -36,17 +36,51 @@ const Paint = Mount.make("Paint", { args: { chat: Chat, time: State.fields.time,
   (canvas: HTMLCanvasElement, _, changes) => {
     let scene: Scene
     let editing = false
+    let time: number
+    let top = 0
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)")
-    return Stream.runForEach(changes, ({ chat, small, time }) => Effect.sync(() => {
-      const editable = !small && time === null
+    const sheet = canvas.parentElement!
+    // Keep the full sheet for layout and hit testing, but only rasterize a window
+    // around the viewport. Redraw on scroll only when it moves into a new section.
+    function paint(scrolling = false) {
+      const ratio = canvas.clientWidth / width
+      if (!ratio) return
+      const height = Math.min(scene.height, Math.max(4000, Math.ceil(innerHeight / ratio) + 2000))
+      const max = scene.height - height
+      const start = max ? Math.floor(-sheet.getBoundingClientRect().top / ratio / 1000) * 1000 - 1000 : 0
+      const offset = Math.max(0, Math.min(start, max))
+      if (scrolling && top === offset) return
+      top = offset
+      sheet.style.aspectRatio = max ? width + " / " + scene.height : ""
+      canvas.style.position = max ? "absolute" : ""
+      canvas.style.top = max ? units(top) : ""
+      canvas.style.height = max ? units(height) : ""
+      const scale = Math.min(ratio * Math.max(2, devicePixelRatio), 8000 / height)
+      draw(canvas, scene, time, scale, !reducedMotion.matches, top, height)
+    }
+    const scroll = () => paint(true)
+    const resize = () => paint()
+    const cleanup = Effect.sync(() => {
+      window.removeEventListener("scroll", scroll)
+      window.removeEventListener("resize", resize)
+    })
+    return Stream.runForEach(changes, ({ chat, small, time: position }) => Effect.sync(() => {
+      const editable = !small && position === null
       if (scene?.chat !== chat || editing !== editable) {
+        if (!small && !scene) window.addEventListener("resize", resize)
+        const wasTall = scene?.height > 4000
         editing = editable
         scene = layout(chat, editing)
-        if (editing) positionFields(canvas.parentElement!, scene)
+        if (editing) positionFields(sheet, scene)
+        if (!small && wasTall !== (scene.height > 4000)) {
+          if (scene.height > 4000) window.addEventListener("scroll", scroll)
+          else window.removeEventListener("scroll", scroll)
+        }
       }
-      const scale = small ? 0.6 : canvas.clientWidth * Math.max(2, devicePixelRatio) / width
-      draw(canvas, scene, time ?? scene.duration, Math.min(scale || 2, 8000 / scene.height), !reducedMotion.matches)
-    })).pipe(Effect.as(Component.noop))
+      time = position ?? scene.duration
+      if (small) draw(canvas, scene, time, Math.min(0.6, 8000 / scene.height))
+      else paint()
+    })).pipe(Effect.ensuring(cleanup), Effect.as(Component.noop))
   },
 )
 
