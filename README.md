@@ -6,7 +6,7 @@ Create imaginary conversations, edit every message and share them as screenshots
 
 [![Creating “Table for two” from a blank chat, typing both sides, adding a timestamp and exporting a looping GIF](docs/demo.gif)](docs/demo.mp4)
 
-[Watch the 19-second demo](docs/demo.mp4) · [See the exported GIF](docs/table-for-two.gif)
+[Try Bubbles](https://bubbles.christianrotzoll.com/) · [Watch the 19-second demo](docs/demo.mp4) · [See the exported GIF](docs/table-for-two.gif)
 
 ## Make a chat
 
@@ -46,7 +46,13 @@ bun run build
 bun run preview
 ```
 
-The build type-checks the app and tests, then writes a static site to `dist/`. For deployment, pass the full public URL to Vite so the [Open Graph](public/og.png) and [Twitter card](public/og-gif.png) images have absolute URLs. For example, replace the domain in `bun run build --base=https://example.com/` with your own.
+The build type-checks the app and tests, then writes a static site to `dist/`.
+
+## Deployment
+
+[Cloudflare Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) watches `main`. On every push, Cloudflare runs `bun test && bun run build:production`, then `bun run deploy` publishes only `dist/` to [bubbles.christianrotzoll.com](https://bubbles.christianrotzoll.com/).
+
+For a fork, change the Worker name and domain in [cloudflare.config.ts](cloudflare.config.ts) and the production URL in [package.json](package.json). The URL gives the social preview images absolute links. Check the build with `bun run build:production` and `bun run deploy --dry-run`.
 
 ## How it works
 
