@@ -7,3 +7,4 @@ dist/
 .env
 .env.*
 test-results/
+.cache/bombadil/
