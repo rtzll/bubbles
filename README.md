@@ -48,6 +48,30 @@ bun run preview
 
 The build type-checks the app and tests, then writes a static site to `dist/`.
 
+## Testing
+
+`bun test` runs the unit and Effect UI tests. It also runs [fast-check properties](tests/properties.test.ts) for Unicode wrapping, playback, GIF frame timing and draft migration. If a property fails, fast-check prints a minimal input, seed and path.
+
+Use the Node version in `.node-version` for the browser tools. [Playwright](tests/e2e/) builds the app and starts a local preview on port 4173. It tests editing, drags, persistence and playback in desktop Chromium and emulated mobile WebKit. Export tests decode downloaded PNGs and GIFs, check pixels and timing, and exercise failure recovery.
+
+```sh
+bunx playwright install --only-shell chromium webkit
+bun run test:e2e
+```
+
+[GitHub Actions](.github/workflows/test.yml) runs both suites on pull requests and pushes to `main`. Failed browser tests keep traces in `test-results/` and upload them as a CI artifact.
+
+For randomized exploration, install Chrome or Chromium on Apple silicon macOS or Linux (x64 or arm64). [Bombadil](tests/bombadil/editor.ts) runs separately in a fresh headless browser against port 4174. It mixes edits, drags, playback, template switches and reloads while checking the editor against saved drafts.
+
+```sh
+bun run test:explore
+bun run test:explore --mobile --duration 2m --keep-trace
+bunx bombadil browser inspect .cache/bombadil/recording.bin
+bun run test:explore --reproduce .cache/bombadil/recording.bin
+```
+
+Each run defaults to 60 seconds. Failures keep the printed trace. Use its actual filename in the last two commands. Replay is best effort and infers the mobile viewport from the `.mobile.bin` suffix.
+
 ## Deployment
 
 [Cloudflare Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) watches `main`. On every push, Cloudflare runs `bun test && bun run build:production`, then `bun run deploy` publishes only `dist/` to [bubbles.christianrotzoll.com](https://bubbles.christianrotzoll.com/).
