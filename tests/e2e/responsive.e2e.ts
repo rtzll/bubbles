@@ -30,7 +30,7 @@ test("landscape controls fit and the selected example stays visible after rotati
   await expect(page.getByText("Write your first message")).toBeVisible()
 })
 
-test("a narrow phone keeps a dragged bubble onscreen", async ({ page }) => {
+test("a narrow phone has a full-width scrubber and keeps a dragged bubble onscreen", async ({ page, isMobile }) => {
   await page.setViewportSize({ width: 375, height: 667 })
   await page.goto("/")
   const first = page.getByLabel("Message 1")
@@ -43,4 +43,14 @@ test("a narrow phone keeps a dragged bubble onscreen", async ({ page }) => {
   await expect(page.locator(".ghost")).toBeInViewport({ ratio: 1 })
   await page.mouse.up()
   await expect(page.locator(".them textarea").first()).toHaveValue("Got us a table for two tonight")
+  await page.getByRole("button", { name: "Play", exact: true }).click()
+  await page.getByRole("button", { name: "Pause" }).click()
+  const slider = page.getByRole("slider")
+  const track = (await slider.boundingBox())!
+  expect(track.width).toBeGreaterThan(320)
+  const position = { x: track.width / 2, y: track.height / 2 }
+  if (isMobile) await slider.tap({ position })
+  else await slider.click({ position })
+  const progress = Number(await slider.inputValue()) / Number(await slider.getAttribute("max"))
+  expect(progress).toBeCloseTo(0.5, 1)
 })
