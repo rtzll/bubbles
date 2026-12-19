@@ -22,6 +22,14 @@ test("long words wrap only at grapheme boundaries, even in narrow bubbles", () =
   }))
 })
 
+test("trailing spaces never add a blank row to an exported paragraph", () => {
+  fc.assert(fc.property(word, fc.integer({ min: 1, max: 20 }), (letters, width) => {
+    const fits = (s: string) => s.length <= width
+    const text = letters.join("")
+    expect(wrap(text + " ", fits)).toEqual(wrap(text, fits))
+  }))
+})
+
 const lines = fc.array(fc.record({
   me: fc.boolean(),
   text: fc.oneof(fc.constant(" \n "), fc.string({ maxLength: 120 }), word.map(w => w.join(""))),

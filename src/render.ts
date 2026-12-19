@@ -9,7 +9,7 @@ export function wrap(text: string, fits: (s: string) => boolean) {
   const rows: string[] = []
   for (const paragraph of text.split("\n")) {
     let line = ""
-    for (const word of paragraph.split(/(\s+)/)) {
+    for (const word of paragraph.trimEnd().split(/(\s+)/)) {
       if (!word) continue
       if (line && !fits(line + word)) {
         rows.push(line.trimEnd())
