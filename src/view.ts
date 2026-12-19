@@ -12,14 +12,24 @@ import { Save } from "./drafts"
 import { Share } from "./export"
 
 const Center = Mount.make("CenterExample", { args: { index: Schema.Number } },
-  (strip: HTMLDivElement, _, changes) => Stream.runForEach(changes, ({ index }) => Effect.sync(() => {
-    const thumb = strip.children[index] as HTMLElement
-    if (!thumb) return
-    strip.scrollTo({ left: thumb.offsetLeft + (thumb.offsetWidth - strip.clientWidth) / 2 })
-    if (strip.querySelector(":focus-visible")) {
-      thumb.querySelector("button")?.focus({ preventScroll: true })
+  (strip: HTMLDivElement, _, changes) => {
+    function center(thumb: HTMLElement, behavior: ScrollBehavior) {
+      strip.scrollTo({ left: thumb.offsetLeft + (thumb.offsetWidth - strip.clientWidth) / 2, behavior })
     }
-  })).pipe(Effect.as(Component.noop)),
+    const resize = new ResizeObserver(() => {
+      const selected = strip.querySelector('[aria-current="true"]')?.parentElement
+      if (selected) center(selected, "instant")
+    })
+    resize.observe(strip)
+    return Stream.runForEach(changes, ({ index }) => Effect.sync(() => {
+      const thumb = strip.children[index] as HTMLElement
+      if (!thumb) return
+      center(thumb, "auto")
+      if (strip.querySelector(":focus-visible")) {
+        thumb.querySelector("button")?.focus({ preventScroll: true })
+      }
+    })).pipe(Effect.ensuring(Effect.sync(() => resize.disconnect())), Effect.as(Component.noop))
+  },
 )
 
 const Paint = Mount.make("Paint", { args: { chat: Chat, time: State.fields.time, small: Schema.Boolean } },
