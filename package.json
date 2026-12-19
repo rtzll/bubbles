@@ -1,0 +1,23 @@
+{
+  "name": "bubbles",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "bun test",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.3.1",
+    "effect": "4.2.1",
+    "gifenc": "1.0.3",
+    "lucide": "0.555.0"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "typescript": "6.0.3",
+    "vite": "8.4.1"
+  }
+}

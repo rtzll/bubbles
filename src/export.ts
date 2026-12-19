@@ -1,0 +1,97 @@
+import { Effect, Schema, type Scope } from "effect"
+import { Command } from "effect/ui"
+import { Chat } from "./chat"
+import { Format } from "./state"
+import { draw, layout, type Scene } from "./render"
+
+// A long pause needs just one frame. Only sample motion during typing and arrivals.
+export function frames(scene: Pick<Scene, "boxes" | "chat">) {
+  const times = new Set([0])
+  for (const { at, me } of scene.boxes.slice(1)) {
+    if (!me && scene.chat.typing) {
+      for (let t = at - 800; t < at; t += 100) times.add(t)
+    }
+    for (const offset of [0, 50, 100, 160, 230]) times.add(at + offset)
+  }
+  return [...times].sort((a, b) => a - b)
+}
+
+export class ExportFailed extends Schema.TaggedError<ExportFailed>()("ExportFailed", {
+  reason: Schema.String,
+}) {}
+
+const gif = Effect.fn("Bubbles.gif")(function*(canvas: HTMLCanvasElement, scene: Scene) {
+  const { GIFEncoder, quantize, applyPalette } = yield* Effect.tryPromise(() => import("gifenc"))
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!
+  const encoder = yield* Effect.try(() => GIFEncoder())
+  const scale = Math.min(2, 1700 / scene.height)
+  const times = frames(scene)
+  for (const [i, t] of times.entries()) {
+    yield* Effect.try(() => {
+      draw(canvas, scene, t, scale)
+      const { width, height } = canvas
+      const { data } = ctx.getImageData(0, 0, width, height)
+      const palette = quantize(data, 256)
+      const delay = ((times[i + 1] ?? scene.duration) - t) / scene.chat.speed
+      encoder.writeFrame(applyPalette(data, palette), width, height, { palette, delay, repeat: 0 })
+    })
+    if (i % 3 === 0) yield* Effect.sleep(0)
+  }
+  return yield* Effect.try(() => {
+    encoder.finish()
+    return new Blob([encoder.bytes()], { type: "image/gif" })
+  })
+})
+
+// ClipboardItem accepts a pending Blob, so write can start in the original click.
+function png(canvas: HTMLCanvasElement, scene: Scene) {
+  return new Promise<Blob>((resolve, reject) => {
+    draw(canvas, scene, scene.duration, Math.min(3, 8000 / scene.height))
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Couldn’t create the PNG.")))
+  })
+}
+
+const download = Effect.fn("Bubbles.download")(function*(blob: Blob, filename: string, scope: Scope.Scope) {
+  const url = yield* Effect.try(() => URL.createObjectURL(blob))
+  // Keep the URL alive while the browser starts downloading, at most until unmount.
+  yield* Effect.sleep("30 seconds").pipe(
+    Effect.ensuring(Effect.sync(() => URL.revokeObjectURL(url))),
+    Effect.forkIn(scope, { startImmediately: true }),
+  )
+  yield* Effect.try(() => {
+    const link = document.createElement("a")
+    link.href = url
+    link.download = filename
+    link.click()
+  })
+})
+
+const exportChat = Effect.fn("Bubbles.export")(function*(chat: Chat, kind: typeof Format.Type, scope: Scope.Scope) {
+  const scene = yield* Effect.try(() => layout(chat))
+  if (scene.height > (kind === "gif" ? 2400 : 8000)) {
+    return yield* new ExportFailed({ reason: "This conversation is too tall. Try fewer messages or smaller text." })
+  }
+  const canvas = document.createElement("canvas")
+  if (kind === "copy") {
+    yield* Effect.tryPromise(() => navigator.clipboard.write([new ClipboardItem({ "image/png": png(canvas, scene) })]))
+    return "Image copied"
+  }
+  const blob = yield* (kind === "gif" ? gif(canvas, scene) : Effect.tryPromise(() => png(canvas, scene)))
+  yield* download(blob, "bubbles." + kind, scope)
+  return kind.toUpperCase() + " downloaded"
+})
+
+export class Share extends Command.Service<Share>()("Bubbles/Export", {
+  args: { chat: Chat, kind: Format },
+  success: Schema.String,
+  error: ExportFailed,
+}) {
+  static readonly layer = this.toLayer(Effect.gen(function*() {
+    const scope = yield* Effect.scope
+    return ({ chat, kind }) => exportChat(chat, kind, scope).pipe(
+      Effect.catchTag("UnknownError", () => Effect.fail(new ExportFailed({
+        reason: kind === "copy" ? "Couldn’t copy. Try downloading a PNG instead." : "Couldn’t create the " + kind.toUpperCase() + ".",
+      }))),
+    )
+  }))
+}

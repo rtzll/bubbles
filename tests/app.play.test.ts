@@ -1,0 +1,69 @@
+import { expect, test } from "bun:test"
+import { Effect, Layer } from "effect"
+import { KeyValueStore } from "effect/persistence"
+import { TestClock } from "effect/testing"
+import { HtmlLocator, HtmlPlay, TestAnimationFrames } from "effect/ui/html/testing"
+import { TestHost } from "effect/ui/testing"
+import { App } from "../src/app"
+import { defaults, initial } from "../src/chat"
+import { ExportFailed, Share } from "../src/export"
+import { current, Msg } from "../src/state"
+
+const host = Layer.mergeAll(
+  TestHost.layer(), TestAnimationFrames.layer, KeyValueStore.layerMemory, TestClock.layer(),
+  Share.toLayer(({ kind }) => kind === "copy"
+    ? Effect.fail(new ExportFailed({ reason: "Clipboard blocked" }))
+    : Effect.sleep("1 second").pipe(Effect.as(kind.toUpperCase() + " downloaded"))),
+)
+const button = (name: string) => HtmlLocator.role("button", { name })
+const field = (n: number) => HtmlLocator.label("Message " + n)
+
+test("inline editing, keyboard insertion, focus and undo work across templates", () =>
+  Effect.gen(function*() {
+    const play = yield* HtmlPlay.make(App, defaults)
+    yield* play.type(field(1), "Hello")
+    yield* play.keydown(field(1), "Enter")
+    yield* play.expect(field(2)).toBeFocused()
+    yield* play.type(field(2), "Again")
+    yield* play.click(button("Next example"))
+    yield* play.click(button("Previous example"))
+    yield* play.expect(field(2)).toHaveValue("Again")
+    yield* play.click(button("Reset Table for two"))
+    expect(current(play.root.model()!)).toEqual(initial)
+    yield* play.click(button("Undo"))
+    yield* play.expect(field(1)).toHaveValue("Hello")
+    yield* play.expect(field(2)).toHaveValue("Again")
+  }).pipe(Effect.scoped, Effect.provide(host), Effect.runPromise))
+
+test("only an active preview consumes animation frames", () =>
+  Effect.gen(function*() {
+    const play = yield* HtmlPlay.make(App, defaults)
+    yield* play.click(button("Play"))
+    yield* TestAnimationFrames.fire(32)
+    yield* TestHost.settle
+    expect(play.root.model()?.time).toBe(32)
+    yield* play.click(button("Pause"))
+    yield* TestAnimationFrames.fire(32)
+    yield* TestHost.settle
+    expect(play.root.model()?.time).toBe(32)
+    yield* play.click(button("Stop playback"))
+    expect(play.root.model()?.time).toBeNull()
+    yield* play.expect(field(1)).toHaveValue(initial.lines[0].text)
+  }).pipe(Effect.scoped, Effect.provide(host), Effect.runPromise))
+
+test("a failed copy can be retried as PNG and only the latest notice timer applies", () =>
+  Effect.gen(function*() {
+    const play = yield* HtmlPlay.make(App, defaults)
+    const notice = HtmlLocator.role("status")
+    play.root.send(Msg.Export({ kind: "copy" }))
+    yield* play.expect(notice).toHaveText("Clipboard blocked")
+    yield* TestClock.adjust("2 seconds")
+    play.root.send(Msg.Export({ kind: "png" }))
+    yield* play.expect(button("Exporting…")).toBeDisabled()
+    yield* TestClock.adjust("1 second")
+    yield* play.expect(button("Export")).toBeDisabled(false)
+    yield* TestClock.adjust("2 seconds")
+    yield* play.expect(notice).toHaveText("PNG downloaded")
+    yield* TestClock.adjust("1 second")
+    yield* play.expect(notice).toHaveText("")
+  }).pipe(Effect.scoped, Effect.provide(host), Effect.runPromise))

@@ -1,0 +1,87 @@
+import { Effect } from "effect"
+import { Command, Component } from "effect/ui"
+import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html"
+import { type Chat, type Line, examples, Library, timeline } from "./chat"
+import { Share } from "./export"
+import { current, field, Msg, State } from "./state"
+import { view } from "./view"
+
+const dismiss = Command.make("Dismiss", { mode: "switch" }, () =>
+  Effect.sleep("3 seconds").pipe(Effect.as(Msg.Dismiss())),
+)
+
+function edited(model: State, chat: Chat, undoable = false): State {
+  const drafts = [...model.library.drafts]
+  drafts[model.library.current] = chat
+  return {
+    ...model, library: { ...model.library, drafts },
+    previous: undoable ? current(model) : null, playing: false, time: null,
+  }
+}
+
+function updateLine(model: State, id: number, patch: Partial<Line>) {
+  const chat = current(model)
+  return edited(model, { ...chat, lines: chat.lines.map(l => l.id === id ? { ...l, ...patch } : l) })
+}
+
+export const App = Html.component({
+  name: "Bubbles", props: Library, model: State, message: Msg,
+}).make({
+  init: ({ props }) => ({
+    library: props, previous: null,
+    time: null, playing: false, notice: "",
+  }),
+  subscriptions: ({ model }) => [
+    model.playing && HtmlSubscription.onAnimationFrame(delta => Msg.Tick({ delta })),
+  ],
+  update: {
+    Change: ({ model }, { chat }) => ({
+      ...edited(model, chat), previous: model.previous, time: model.time, playing: model.playing,
+    }),
+    Choose: ($, { index }) => $.evolve({
+      library: { ...$.model.library, current: index }, previous: null, time: null, playing: false,
+    }),
+    Swap: ({ model }, { id }) =>
+      updateLine(model, id, { me: !current(model).lines.find(l => l.id === id)?.me }),
+    Write: ({ model }, { id, text }) => updateLine(model, id, { text }),
+    Add: ($, { index, me }) => {
+      const chat = current($.model)
+      const lines = [...chat.lines]
+      const id = Math.max(-1, ...lines.map(l => l.id)) + 1
+      lines.splice(index, 0, { id, me, text: "" })
+      return $.set(edited($.model, { ...chat, lines })).run(HtmlCommand.focus(field(id), () => Component.noop))
+    },
+    Remove: ({ model }, { id }) => {
+      const chat = current(model)
+      return edited(model, { ...chat, lines: chat.lines.filter(l => l.id !== id) }, true)
+    },
+    Move: ({ model }, { id, index, flip }) => {
+      const chat = current(model)
+      const lines = [...chat.lines]
+      const from = lines.findIndex(l => l.id === id)
+      if (from < 0 || !lines[index]) return model
+      const [line] = lines.splice(from, 1)
+      lines.splice(index, 0, flip ? { ...line, me: !line.me } : line)
+      return edited(model, { ...chat, lines }, true)
+    },
+    Reset: ({ model }) => edited(model, examples[model.library.current].chat, true),
+    Undo: ({ model }) => edited(model, model.previous ?? current(model)),
+    Stop: $ => $.evolve({ time: null, playing: false }),
+    Play: ({ model }) => ({ ...model, playing: !model.playing, time: model.time ?? 0 }),
+    Tick: ({ model }, { delta }) => {
+      if (!model.playing) return model
+      const time = (model.time ?? 0) + Math.min(delta, 100) * current(model).speed
+      return time >= timeline(current(model)).duration
+        ? { ...model, playing: false, time: null } : { ...model, time }
+    },
+    Seek: ($, { time }) => $.evolve({ time: time >= timeline(current($.model)).duration ? null : time, playing: false }),
+    Export: ($, { kind }) => $.evolve({ notice: "", playing: false, time: null })
+      .run(Share.make({ chat: current($.model), kind }).pipe(Command.match({
+        onSuccess: text => Msg.Notice({ text }),
+        onFailure: error => Msg.Notice({ text: error.reason }),
+      }))),
+    Notice: ($, { text }) => $.evolve({ notice: text }).run(dismiss.make()),
+    Dismiss: $ => $.evolve({ notice: "" }),
+  },
+  view,
+})
