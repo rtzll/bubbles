@@ -21,10 +21,12 @@ const Center = Mount.make("CenterExample", { args: { index: Schema.Number } },
       if (selected) center(selected, "instant")
     })
     resize.observe(strip)
+    let mounted = false
     return Stream.runForEach(changes, ({ index }) => Effect.sync(() => {
       const thumb = strip.children[index] as HTMLElement
       if (!thumb) return
-      center(thumb, "auto")
+      center(thumb, mounted ? "auto" : "instant")
+      mounted = true
       if (strip.querySelector(":focus-visible")) {
         thumb.querySelector("button")?.focus({ preventScroll: true })
       }
@@ -71,6 +73,9 @@ const Paint = Mount.make("Paint", { args: { chat: Chat, time: State.fields.time,
         const wasTall = scene?.height > 4000
         editing = editable
         scene = layout(chat, editing)
+        if (!small && !editing && chat.lines.some(l => !l.text.trim())) {
+          scene = { ...scene, height: Math.max(scene.height, layout(chat, true).height) }
+        }
         if (editing) positionFields(sheet, scene)
         if (!small && wasTall !== (scene.height > 4000)) {
           if (scene.height > 4000) window.addEventListener("scroll", scroll)
@@ -111,19 +116,19 @@ function toolbar(h: H, s: State) {
   const chat = current(s)
   const color = chat.green ? "Switch to blue bubbles" : "Switch to green bubbles"
   return h.header.children(
-    h.h1.children(h.img.attrs({ src: import.meta.env.BASE_URL + "bubbles.svg", alt: "", width: "21", height: "20" }), "Bubbles"),
-    s.previous ? tool(h, "Undo", Undo2, Msg.Undo()) : null,
-    !chat.stamp && chat.lines.length ? tool(h, "Add timestamp", Clock, change({ stamp: "Today" })) : null,
-    h.label.class("select size").attr("title", "Text size").children("Aa",
+    h.h1.key("title").children(h.img.attrs({ src: import.meta.env.BASE_URL + "bubbles.svg", alt: "", width: "21", height: "20" }), "Bubbles"),
+    s.previous ? tool(h, "Undo", Undo2, Msg.Undo()).key("undo") : null,
+    !chat.stamp && chat.lines.length ? tool(h, "Add timestamp", Clock, change({ stamp: "Today" })).key("stamp") : null,
+    h.label.key("size").class("select size").attr("title", "Text size").children("Aa",
       h.select.attr("aria-label", "Text size").value(String(chat.size))
         .on("change", ({ value }) => change({ size: Number(value) }))
         .children(Array.from({ length: 10 }, (_, i) =>
           h.option.attr("value", String(i + 14)).children((i + 14) + " px"))),
     ),
-    h.button.class("tool").attrs({ "aria-label": color, title: color })
+    h.button.key("color").class("tool").attrs({ "aria-label": color, title: color })
       .on("click", change({ green: !chat.green }))
       .children(h.span.class("swatch", chat.green ? "green" : "")),
-    tool(h, chat.dark ? "Light mode" : "Dark mode", chat.dark ? Sun : Moon, change({ dark: !chat.dark })),
+    tool(h, chat.dark ? "Light mode" : "Dark mode", chat.dark ? Sun : Moon, change({ dark: !chat.dark })).key("theme"),
   )
 }
 
@@ -135,25 +140,25 @@ function controls(h: H, s: State) {
   const duration = playing ? timeline(chat).duration : 0
   const playLabel = s.playing ? "Pause" : "Play"
   return h.div.class("controls").children(
-    h.button.class("play").attr("aria-label", playLabel).disabled(empty).on("click", Msg.Play())
+    h.button.key("play").class("play").attr("aria-label", playLabel).disabled(empty).on("click", Msg.Play())
       .children(icon(h, s.playing ? Pause : Play, 13), h.span.children(playLabel)),
-    !playing ? h.button.on("click", Msg.Add({ index: chat.lines.length, me: !chat.lines.at(-1)?.me }))
+    !playing ? h.button.key("add").on("click", Msg.Add({ index: chat.lines.length, me: !chat.lines.at(-1)?.me }))
       .children(icon(h, Plus), "Add message") : null,
     playing ? [
-      h.input.attrs({ type: "range", min: "0", max: String(duration), "aria-label": "Playback position" })
+      h.input.key("scrubber").attrs({ type: "range", min: "0", max: String(duration), "aria-label": "Playback position" })
         .style({ "--progress": (s.time ?? 0) * 100 / duration + "%" })
         .value(String(s.time)).on("input", ({ value }) => Msg.Seek({ time: Number(value) })),
-      h.label.class("select speed").attr("title", "Playback speed").children(chat.speed + "×",
+      h.label.key("speed").class("select speed").attr("title", "Playback speed").children(chat.speed + "×",
         h.select.attr("aria-label", "Playback speed").value(String(chat.speed))
           .on("change", ({ value }) => change({ speed: Number(value) }))
           .children([0.5, 1, 1.5, 2].map(n => h.option.attr("value", String(n)).children(n + "×")))),
-      tool(h, "Typing dots", MessageCircleMore, change({ typing: !chat.typing }))
+      tool(h, "Typing dots", MessageCircleMore, change({ typing: !chat.typing })).key("typing")
         .attr("aria-pressed", chat.typing ? "true" : "false"),
-      tool(h, "Stop playback", X, Msg.Stop()),
+      tool(h, "Stop playback", X, Msg.Stop()).key("stop"),
     ] : null,
-    h.button.class("primary export").attr("popovertarget", "formats").disabled(empty || busy)
-      .children(busy ? "Exporting…" : "Export", icon(h, Download, 15)),
-    h.div.id("formats").class("menu").attr("popover", "auto").children(
+    h.button.key("export").class("primary export").attr("popovertarget", "formats").disabled(empty || busy)
+      .children(h.span.children(busy ? "Exporting…" : "Export"), icon(h, Download, 15)),
+    h.div.key("formats").id("formats").class("menu").attr("popover", "auto").children(
       exportOption(h, "Copy image", Copy, "copy"),
       exportOption(h, "Download PNG", FileImage, "png"),
       exportOption(h, "Animated GIF", Film, "gif"),

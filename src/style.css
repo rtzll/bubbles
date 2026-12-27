@@ -1,7 +1,26 @@
+@font-face {
+  font-family: "Inter Fallback";
+  font-weight: 100 599;
+  src: local("Arial");
+  ascent-override: 90.49%;
+  descent-override: 22.56%;
+  line-gap-override: 0%;
+  size-adjust: 106.8%;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  font-weight: 600 900;
+  src: local("Arial Bold");
+  ascent-override: 90.49%;
+  descent-override: 22.56%;
+  line-gap-override: 0%;
+  size-adjust: 100.3%;
+}
 :root {
-  font: 14px "Inter Variable", system-ui, sans-serif;
+  font: 14px/1.4 "Inter Variable", "Inter Fallback", system-ui, sans-serif;
   color: #19191b;
   background: #f7f7f8;
+  scrollbar-gutter: stable;
   --muted: #737379;
   --blue: #087ffa;
   --out: cubic-bezier(.23, 1, .32, 1);
@@ -35,13 +54,13 @@ main {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   min-height: 100svh; padding: 28px 0; gap: clamp(18px, 3.4vh, 36px); letter-spacing: -.02em;
 }
-/* Reserve room for the tallest example so the carousel stays under the pointer. */
+/* Reserve room for the tallest example so header, sheet top and carousel stay put. */
 .stage {
   width: var(--sheet-width); min-height: calc(var(--sheet-width) * .85 + 106px);
-  display: flex; flex-direction: column; justify-content: center;
+  display: flex; flex-direction: column; justify-content: flex-start;
 }
 header { margin: 0 -7px 12px 4px; color: #606067 }
-h1 { margin-right: auto; font-size: 19px; font-weight: 680; letter-spacing: -.05em; gap: 7px; color: #19191b }
+h1 { margin-right: auto; font-size: 19px; line-height: 23px; font-weight: 680; letter-spacing: -.05em; gap: 7px; color: #19191b }
 .select {
   justify-content: center; position: relative; height: 38px; min-width: 38px;
   border-radius: 20px; font-weight: 500;
@@ -53,11 +72,11 @@ h1 { margin-right: auto; font-size: 19px; font-weight: 680; letter-spacing: -.05
 .swatch.green { background: #34c759 }
 .sheet {
   position: relative; container-type: inline-size; background: white; border-radius: 24px;
+  min-height: calc(var(--sheet-width) * .55);
   box-shadow: 0 0 0 1px #17182708, 0 2px 4px #18192505, 0 6px 12px -4px #18192508, 0 20px 36px -14px #18192512;
 }
 .dark { background: #000; color: #fff }
 canvas { letter-spacing: normal }
-.sheet:has(.first) { min-height: calc(var(--sheet-width) * .55) }
 .sheet > canvas { width: 100%; display: block; border-radius: inherit; pointer-events: none }
 .bubble { position: absolute }
 .bubble textarea, .stamp {
@@ -105,7 +124,9 @@ canvas { letter-spacing: normal }
   appearance: none; width: 14px; height: 14px; border-radius: 50%; background: white;
   box-shadow: 0 1px 4px #10101a26, 0 0 0 1px #10101a14;
 }
-.controls .export { margin-left: auto; anchor-name: --formats }
+.controls .speed { width: 46px; flex: none; padding-inline: 0; font-variant-numeric: tabular-nums }
+.controls .export { margin-left: auto; anchor-name: --formats; min-width: 126px; flex: none }
+.controls .export span { flex: 1; text-align: center }
 .controls button[aria-pressed=true] { color: var(--blue) }
 .menu {
   border: 0; color: #222226; background: white; padding: 5px; border-radius: 15px;
@@ -143,7 +164,7 @@ nav { justify-content: center; gap: 8px; padding: 0 12px; max-width: 100%; color
   border-radius: var(--radius); overflow: hidden; box-shadow: 0 0 0 1px #13131b12, 0 2px 4px #13131b07;
 }
 .thumb:not(.dark) { background: white }
-.thumb canvas { width: 100%; max-height: 100%; object-fit: contain; flex: none; pointer-events: none }
+.thumb canvas { width: 100%; height: 100%; object-fit: contain; flex: none; pointer-events: none }
 .thumb:focus-visible { outline: 2px solid #14141a; outline-offset: 1px }
 .thumb.blank { box-shadow: none; color: #85858b; border: 1px dashed #c9c9ce; background: transparent }
 .toast {
@@ -168,17 +189,17 @@ nav { justify-content: center; gap: 8px; padding: 0 12px; max-width: 100%; color
   header { margin-bottom: 8px }
   .controls { margin-top: 10px; gap: 1px }
   .controls button:not(.primary), .select { padding-inline: 8px }
+  .controls .speed { padding-inline: 0 }
   .controls .primary { padding-inline: 14px; height: 36px }
-  .controls .speed { min-width: 42px }
   .controls input { width: 10px }
-  h1 { font-size: 18px }
+  h1 { font-size: 18px; line-height: 22px }
   nav { padding-inline: 5px; gap: 0 }
   .sheet { border-radius: 18px }
   .strip { --width: 67px; --height: 54px; --radius: 9px }
   .inline-tools { padding: 0; background: white; border-radius: 20px }
   .dark .inline-tools { background: black }
   .inline-tools .tool { height: 34px; width: 30px }
-  .controls button, nav > .tool, header .tool, .size { height: 44px }
+  .controls button, .controls .speed, nav > .tool, header .tool, .size { height: 44px }
   .play { width: 70px }
 }
 
@@ -186,12 +207,15 @@ nav { justify-content: center; gap: 8px; padding: 0 12px; max-width: 100%; color
   header .tool, .size { min-width: 32px; width: 32px }
   .play { width: 40px }
   .play span, .controls .primary svg { display: none }
+  .controls .export { min-width: 102px }
 }
 
-/* Give the playhead its own row when the controls leave little room to scrub. */
+/* Reserve the playhead row below the controls so playback never shifts buttons or carousel. */
 @media (max-width: 440px) {
-  .controls:has(input) { flex-wrap: wrap; margin-top: 2px }
-  .controls input { order: -1; flex: 0 0 calc(100% - 7px); margin: 0 0 0 7px; height: 40px }
+  main { gap: 4px }
+  .stage { min-height: calc(var(--sheet-width) * .85 + 148px) }
+  .controls { flex-wrap: wrap; align-content: flex-start; row-gap: 0; min-height: 84px }
+  .controls input { order: 1; flex: 0 0 calc(100% - 7px); margin: 0 0 0 7px; height: 40px }
   .controls input::-webkit-slider-thumb { width: 20px; height: 20px }
   .controls:has(input) .play { width: 70px }
   .controls:has(input) .play span { display: inline }
@@ -203,11 +227,12 @@ nav { justify-content: center; gap: 8px; padding: 0 12px; max-width: 100%; color
     --sheet-width: clamp(300px, 92svh, min(406px, 54vw));
     flex-direction: row; padding: 8px 0; gap: 12px;
   }
-  .stage { min-height: 0; flex: none }
+  .stage { min-height: calc(var(--sheet-width) * .65 + 86px); flex: none }
   header { margin-bottom: 5px }
   .controls { margin-top: 5px; gap: 1px }
   .play { width: 40px }
   .play span, .controls .primary svg { display: none }
+  .controls .export { min-width: 102px }
   nav { padding: 0; gap: 0 }
   .strip {
     --width: 67px; --height: 54px; --radius: 9px;
