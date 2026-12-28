@@ -7,6 +7,8 @@ export const Format = Schema.Literals(["png", "gif", "copy"])
 export const State = Schema.Struct({
   library: Library,
   previous: Schema.NullOr(Chat),
+  // The message the last undoable move carried, so Undo can follow it.
+  moved: Schema.NullOr(Schema.Number),
   playing: Schema.Boolean,
   time: Schema.NullOr(Schema.Number),
   notice: Schema.String,
@@ -19,10 +21,13 @@ export const Msg = UiSchema.TaggedEnum({
   Swap: { id: Schema.Number },
   Write: { id: Schema.Number, text: Schema.String },
   Add: { index: Schema.Number, me: Schema.Boolean },
-  Remove: { id: Schema.Number },
+  // `focus` is set for keyboard and assistive-tech activation, where the control that
+  // had focus goes away. Pointer input leaves focus alone.
+  Remove: { id: Schema.Number, focus: Schema.NullOr(Schema.Literals(["previous", "next"])) },
   Move: { id: Schema.Number, index: Schema.Number, flip: Schema.Boolean },
-  Reset: {},
-  Undo: {},
+  Reset: { focus: Schema.Boolean },
+  Undo: { focus: Schema.Boolean },
+  Stamp: { focus: Schema.Boolean },
   Play: {},
   Stop: {},
   Tick: { delta: Schema.Number },
@@ -34,4 +39,7 @@ export const Msg = UiSchema.TaggedEnum({
 export type H = Html.H<typeof Msg.Type>
 
 export const field = (id: number) => Html.ref("line-" + id, "textarea")
+export const stampField = Html.ref("stamp", "input")
+export const firstMessage = Html.ref("first", "button")
+export const thumbnail = (index: number) => Html.ref("example-" + index, "button")
 export function current(s: State) { return s.library.drafts[s.library.current] }

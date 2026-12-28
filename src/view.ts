@@ -4,7 +4,7 @@ import {
   ArrowLeftRight, ChevronLeft, ChevronRight, Clock, Copy, Download,
   FileImage, Film, MessageCircleMore, Moon, Pause, Play, Plus, RotateCcw, Sun, Trash2, Undo2, X, type IconNode,
 } from "lucide"
-import { type H, State, Msg, Format, current, field } from "./state"
+import { type H, State, Msg, Format, current, field, firstMessage, stampField, thumbnail } from "./state"
 import { Chat, type Line, examples, sameChat, timeline } from "./chat"
 import { draw, layout, width, type Scene } from "./render"
 import { Drag } from "./drag"
@@ -31,6 +31,28 @@ const Center = Mount.make("CenterExample", { args: { index: Schema.Number } },
         thumb.querySelector("button")?.focus({ preventScroll: true })
       }
     })).pipe(Effect.ensuring(Effect.sync(() => resize.disconnect())), Effect.as(Component.noop))
+  },
+)
+
+// The controls come and go with playback. Keep keyboard focus on screen when they do.
+const ControlsFocus = Mount.make("ControlsFocus", { args: { preview: Schema.Boolean } },
+  (controls: HTMLDivElement, _, changes) => {
+    let focused: Node | null = null
+    const events = new AbortController()
+    const { signal } = events
+    controls.addEventListener("focusin", e => { focused = e.target as Node }, { signal })
+    // An auto popover stays open when Tab leaves it, covering whatever gets focus next.
+    controls.addEventListener("focusout", e => {
+      const menu = controls.querySelector<HTMLElement>(".menu")!
+      const next = e.relatedTarget
+      if (next instanceof Element && !next.matches(".export") && !menu.contains(next)
+        && menu.matches(":popover-open")) menu.hidePopover()
+    }, { signal })
+    return Stream.runForEach(changes, () => Effect.sync(() => {
+      if (focused && !focused.isConnected && document.activeElement === document.body) {
+        controls.querySelector<HTMLButtonElement>(".play")?.focus({ preventScroll: true })
+      }
+    })).pipe(Effect.ensuring(Effect.sync(() => events.abort())), Effect.as(Component.noop))
   },
 )
 
@@ -102,10 +124,15 @@ function icon(h: H, paths: IconNode, size = 17) {
 
 const change = (patch: Partial<Omit<Chat, "lines">>) => Msg.Change({ patch })
 
-function tool(h: H, label: string, paths: IconNode, action: typeof Msg.Type) {
+type Action = typeof Msg.Type | ((click: { readonly clickCount: number }) => typeof Msg.Type)
+
+function tool(h: H, label: string, paths: IconNode, action: Action) {
   return h.button.class("tool").attrs({ "aria-label": label, title: label })
     .on("click", action).children(icon(h, paths))
 }
+
+// Keyboard and assistive-tech clicks have no pointer click count.
+const byKeyboard = (click: { readonly clickCount: number }) => click.clickCount === 0
 
 function exportOption(h: H, label: string, paths: IconNode, kind: typeof Format.Type) {
   return h.button.attrs({ popovertarget: "formats", popovertargetaction: "hide" })
@@ -117,8 +144,8 @@ function toolbar(h: H, s: State) {
   const color = chat.green ? "Switch to blue bubbles" : "Switch to green bubbles"
   return h.header.children(
     h.h1.key("title").children(h.img.attrs({ src: import.meta.env.BASE_URL + "bubbles.svg", alt: "", width: "21", height: "20" }), "Bubbles"),
-    s.previous ? tool(h, "Undo", Undo2, Msg.Undo()).key("undo") : null,
-    !chat.stamp && chat.lines.length ? tool(h, "Add timestamp", Clock, change({ stamp: "Today" })).key("stamp") : null,
+    s.previous ? tool(h, "Undo", Undo2, e => Msg.Undo({ focus: byKeyboard(e) })).key("undo") : null,
+    !chat.stamp && chat.lines.length ? tool(h, "Add timestamp", Clock, e => Msg.Stamp({ focus: byKeyboard(e) })).key("stamp") : null,
     h.label.key("size").class("select size").attr("title", "Text size").children("Aa",
       h.select.attr("aria-label", "Text size").value(String(chat.size))
         .on("change", ({ value }) => change({ size: Number(value) }))
@@ -139,7 +166,7 @@ function controls(h: H, s: State) {
   const busy = h.isRunning(Share)
   const duration = playing ? timeline(chat).duration : 0
   const playLabel = s.playing ? "Pause" : "Play"
-  return h.div.class("controls").children(
+  return h.div.class("controls").onMount(ControlsFocus({ preview: playing })).children(
     h.button.key("play").class("play").attr("aria-label", playLabel).disabled(empty).on("click", Msg.Play())
       .children(icon(h, s.playing ? Pause : Play, 13), h.span.children(playLabel)),
     !playing ? h.button.key("add").on("click", Msg.Add({ index: chat.lines.length, me: !chat.lines.at(-1)?.me }))
@@ -156,9 +183,12 @@ function controls(h: H, s: State) {
         .attr("aria-pressed", chat.typing ? "true" : "false"),
       tool(h, "Stop playback", X, Msg.Stop()).key("stop"),
     ] : null,
-    h.button.key("export").class("primary export").attr("popovertarget", "formats").disabled(empty || busy)
+    // A disabled button drops focus, so a running export only marks itself unavailable.
+    h.button.key("export").class("primary export").disabled(empty)
+      .attrs({ popovertarget: busy ? "" : "formats", "aria-disabled": busy ? "true" : "false" })
       .children(h.span.children(busy ? "Exporting…" : "Export"), icon(h, Download, 15)),
-    h.div.key("formats").id("formats").class("menu").attr("popover", "auto").children(
+    h.div.key("formats").id("formats").class("menu")
+      .attrs({ popover: "auto", role: "group", "aria-label": "Export as" }).children(
       exportOption(h, "Copy image", Copy, "copy"),
       exportOption(h, "Download PNG", FileImage, "png"),
       exportOption(h, "Animated GIF", Film, "gif"),
@@ -180,26 +210,26 @@ function positionFields(sheet: HTMLElement, scene: Scene) {
 
 function bubble(h: H, { id, me, text }: Line, index: number) {
   const swap = Msg.Swap({ id })
-  const remove = Msg.Remove({ id })
   return h.div.class("bubble", me ? "me" : "them").key(String(id))
     .children(
       h.textarea.ref(field(id)).attrs({
         "data-id": String(id), "aria-label": "Message " + (index + 1), spellcheck: "false",
-        rows: "1", maxlength: "2000", "aria-description": "Click to edit or drag to move",
+        rows: "1", maxlength: "2000", "aria-description": "Enter adds a message. Alt or Option with the up or down arrow moves it. "
+          + "Control or Command with slash switches sides.",
       }).value(text)
         .on("input", ({ value }) => Msg.Write({ id, text: value }))
         .on("keydown", e => {
           if (e.composing) return
           if (e.key === "Enter" && !e.shift) return Msg.Add({ index: index + 1, me })
           if (e.key === "/" && (e.ctrl || e.meta)) return swap
-          if (e.key === "Backspace" && !text) return remove
+          if (e.key === "Backspace" && !text && !e.repeat) return Msg.Remove({ id, focus: "previous" })
           if (e.alt && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
             return Msg.Move({ id, index: index + (e.key === "ArrowUp" ? -1 : 1), flip: false })
           }
         }, { preventDefault: true }),
       h.div.class("inline-tools").children(
         tool(h, "Switch sender", ArrowLeftRight, swap),
-        tool(h, "Delete message", Trash2, remove),
+        tool(h, "Delete message", Trash2, e => Msg.Remove({ id, focus: byKeyboard(e) ? "next" : null })),
       ),
     )
 }
@@ -210,10 +240,10 @@ function conversation(h: H, s: State) {
     h.div.key("sheet-" + s.library.current).class("sheet", chat.dark ? "dark" : "").onMount(Drag())
       .children(
         h.canvas.attr("aria-label", "Conversation").onMount(Paint({ chat, time: s.time, small: false })),
-        s.time === null && chat.lines.length ? h.input.class("stamp", !chat.stamp ? "hidden-stamp" : "").attrs({ "aria-label": "Timestamp", maxlength: "26" })
+        s.time === null && chat.lines.length ? h.input.ref(stampField).class("stamp", !chat.stamp ? "hidden-stamp" : "").attrs({ "aria-label": "Timestamp", maxlength: "26" })
           .value(chat.stamp).on("input", ({ value }) => change({ stamp: value })) : null,
         s.time === null ? chat.lines.map((line, i) => bubble(h, line, i)) : null,
-        !chat.lines.length ? h.button.class("first").on("click", Msg.Add({ index: 0, me: true }))
+        !chat.lines.length ? h.button.ref(firstMessage).class("first").on("click", Msg.Add({ index: 0, me: true }))
           .children(icon(h, Plus), "Write your first message") : null,
       ),
     chat.lines.length ? controls(h, s) : null,
@@ -232,13 +262,13 @@ function carousel(h: H, s: State) {
         const { name, chat: original } = examples[i]
         const selected = i === index
         return h.div.key(name).class("example").children(
-          h.button.class("thumb", chat.dark ? "dark" : "", !chat.lines.length ? "blank" : "")
+          h.button.ref(thumbnail(i)).class("thumb", chat.dark ? "dark" : "", !chat.lines.length ? "blank" : "")
             .attrs({ "aria-label": name, title: name, "aria-current": selected ? "true" : "false" })
             .on("click", Msg.Choose({ index: i })).children(
               chat.lines.length ? h.canvas.onMount(Paint({ chat, time: null, small: true })) : icon(h, Plus, 20),
             ),
           selected && !sameChat(chat, original)
-            ? tool(h, "Reset " + name, RotateCcw, Msg.Reset()) : null,
+            ? tool(h, "Reset " + name, RotateCcw, e => Msg.Reset({ focus: byKeyboard(e) })) : null,
         )
       })),
     tool(h, "Next example", ChevronRight, jump(1)),
