@@ -12,6 +12,7 @@ export const State = Schema.Struct({
   playing: Schema.Boolean,
   time: Schema.NullOr(Schema.Number),
   notice: Schema.String,
+  menu: Schema.Boolean,
 })
 export type State = typeof State.Type
 
@@ -32,6 +33,8 @@ export const Msg = UiSchema.TaggedEnum({
   Stop: {},
   Tick: { delta: Schema.Number },
   Seek: { time: Schema.Number },
+  OpenExport: {},
+  CloseExport: {},
   Export: { kind: Format },
   Notice: { text: Schema.String },
   Dismiss: {},

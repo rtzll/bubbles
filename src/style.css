@@ -126,20 +126,20 @@ canvas { letter-spacing: normal }
   box-shadow: 0 1px 4px #10101a26, 0 0 0 1px #10101a14;
 }
 .controls .speed { width: 46px; flex: none; padding-inline: 0; font-variant-numeric: tabular-nums }
-.controls .export { margin-left: auto; anchor-name: --formats; min-width: 126px; flex: none }
+.export-menu { margin-left: auto; flex: none }
+.controls .export { min-width: 126px }
 .controls .export span { flex: 1; text-align: center }
 .controls button[aria-pressed=true] { color: var(--blue) }
+/* The Menu places this popover. Strip the browser's own popover box. */
+.positioner { border: 0; padding: 0; margin: 0; background: none; overflow: visible }
 .menu {
-  border: 0; color: #222226; background: white; padding: 5px; border-radius: 15px;
+  color: #222226; background: white; padding: 5px; border-radius: 15px;
   box-shadow: 0 0 0 1px #14141a09, 0 8px 34px #1819251a, 0 1px 5px #1819250a;
-  transform-origin: right top;
+  transform-origin: var(--transform-origin);
 }
-.menu button { width: 100%; justify-content: flex-start; font-size: 13px; gap: 10px; height: 38px; border-radius: 10px }
+.menu [role=menuitem] { display: flex; align-items: center; padding: 0 10px; cursor: pointer; font-size: 13px; gap: 10px; height: 38px; border-radius: 10px }
+.menu [role=menuitem][data-highlighted] { background-color: #80879a14 }
 .menu svg { color: var(--muted) }
-@supports (position-anchor: --formats) {
-  .menu { inset: auto; margin: 0; right: anchor(right); position-try-fallbacks: flip-block }
-  #formats { position-anchor: --formats; top: calc(anchor(bottom) + 6px) }
-}
 .dark .first { color: #b4b4ba }
 .first { position: absolute; inset: 0; margin: auto; width: max-content; color: var(--muted) }
 nav { justify-content: center; gap: 8px; padding: 0 12px; max-width: 100%; color: var(--muted) }
@@ -255,23 +255,17 @@ nav { justify-content: center; gap: 8px; padding: 0 12px; max-width: 100%; color
 [data-pointer] .inline-tools { transition: opacity 110ms ease }
 [data-pointer] .swatch { transition: background-color 140ms ease }
 [data-pointer] .toast { transition: opacity 130ms ease, transform 180ms var(--out) }
-[data-pointer] .menu {
-  transition: opacity 110ms ease, transform 120ms var(--out), display 120ms allow-discrete, overlay 120ms allow-discrete;
-}
-[data-pointer] .menu:popover-open { transition-duration: 150ms, 170ms, 170ms, 170ms }
-.menu:not(:popover-open) { opacity: 0; pointer-events: none }
-@starting-style {
-  [data-pointer] .menu:popover-open { opacity: 0 }
-}
+[data-pointer] .menu { transition: opacity 110ms ease, transform 120ms var(--out) }
+[data-pointer] .menu[data-open] { transition-duration: 150ms, 170ms }
+.menu:is([data-starting-style], [data-ending-style]) { opacity: 0 }
 @media (prefers-reduced-motion: no-preference) {
   [data-pointer] button:active:not(:disabled) { transform: scale(.97); transition-duration: 90ms }
   [data-pointer] .strip { scroll-behavior: smooth }
   [data-pointer] .strip::before { transition: transform 190ms var(--out) }
-  [data-pointer] .menu:not(:popover-open) { transform: scale(.965) }
+  [data-pointer] .menu:is([data-starting-style], [data-ending-style]) { transform: scale(.965) }
   [data-pointer] .toast:empty { transform: translate(-50%, 6px) }
   [data-pointer] .sheet { transition: opacity 140ms ease, transform 180ms var(--out) }
   @starting-style {
-    [data-pointer] .menu:popover-open { transform: scale(.965) }
     [data-pointer] .sheet { opacity: .6; transform: translateY(3px) }
   }
 }

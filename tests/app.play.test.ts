@@ -62,7 +62,7 @@ test("a failed copy can be retried as PNG and only the latest notice timer appli
     // Marked unavailable rather than disabled, so it keeps keyboard focus.
     yield* play.expect(button("Exporting…")).toHaveAttribute("aria-disabled", "true")
     yield* TestClock.adjust("1 second")
-    yield* play.expect(button("Export")).toHaveAttribute("aria-disabled", "false")
+    yield* play.expect(button("Export")).toHaveAttribute("aria-disabled", false)
     yield* TestClock.adjust("2 seconds")
     yield* play.expect(notice).toHaveText("PNG downloaded")
     yield* TestClock.adjust("1 second")

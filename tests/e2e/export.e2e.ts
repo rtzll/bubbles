@@ -4,11 +4,12 @@ import { decompressFrames, parseGIF } from "gifuct-js"
 import { PNG } from "pngjs"
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
+const option = (page: Page, name: string) => page.getByRole("menuitem", { name, exact: true })
 
 async function download(page: Page, format: "png" | "gif") {
   await button(page, "Export").click()
   const pending = page.waitForEvent("download")
-  await button(page, format === "png" ? "Download PNG" : "Animated GIF").click()
+  await option(page, format === "png" ? "Download PNG" : "Animated GIF").click()
   const file = await pending
   expect(file.suggestedFilename()).toBe("bubbles." + format)
   return readFile(await file.path())
@@ -59,7 +60,7 @@ test("a too-tall GIF fails gracefully and the next export works", async ({ page 
   const reply = page.getByLabel("Message 2")
   await reply.fill("Tall\n".repeat(110))
   await button(page, "Export").click()
-  await button(page, "Animated GIF").click()
+  await option(page, "Animated GIF").click()
   await expect(page.getByRole("status")).toContainText("too tall")
   await reply.fill("Short")
   expect(PNG.sync.read(await download(page, "png")).height).toBe(378)
@@ -72,8 +73,19 @@ test("denied clipboard access leaves the conversation available for download", a
     })
   })
   await button(page, "Export").click()
-  await button(page, "Copy image").click()
+  await option(page, "Copy image").click()
   await expect(page.getByRole("status")).toContainText("Couldn’t copy")
   await expect(page.getByLabel("Message 2")).toHaveValue("World")
   expect(PNG.sync.read(await download(page, "png")).width).toBe(1170)
+})
+
+test("Copy image writes to the clipboard during the click", async ({ page }) => {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { write: () => (document.body.dataset.during = window.event?.type ?? "later", Promise.resolve()) },
+    })
+  })
+  await button(page, "Export").click()
+  await option(page, "Copy image").click()
+  await expect(page.locator("body")).toHaveAttribute("data-during", "click")
 })

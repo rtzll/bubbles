@@ -38,7 +38,7 @@ export const App = Html.component({
 }).make({
   init: ({ props }) => ({
     library: props, previous: null, moved: null,
-    time: null, playing: false, notice: "",
+    time: null, playing: false, notice: "", menu: false,
   }),
   subscriptions: ({ model }) => [
     model.playing && HtmlSubscription.onAnimationFrame(delta => Msg.Tick({ delta })),
@@ -107,7 +107,9 @@ export const App = Html.component({
         ? { ...model, playing: false, time: null } : { ...model, time }
     },
     Seek: ($, { time }) => $.evolve({ time: time >= timeline(current($.model)).duration ? null : time, playing: false }),
-    Export: ($, { kind }) => $.evolve({ notice: "", playing: false, time: null })
+    OpenExport: $ => $.evolve({ menu: true }),
+    CloseExport: $ => $.evolve({ menu: false }),
+    Export: ($, { kind }) => $.evolve({ notice: "", playing: false, time: null, menu: false })
       .run(Share.make({ chat: current($.model), kind }).pipe(Command.match({
         onSuccess: text => Msg.Notice({ text }),
         onFailure: error => Msg.Notice({ text: error.reason }),

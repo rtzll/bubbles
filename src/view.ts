@@ -1,5 +1,6 @@
 import { Effect, Schema, Stream } from "effect"
 import { Component, Mount } from "effect/ui"
+import { Button, Menu } from "effect/ui/kit"
 import {
   ArrowLeftRight, ChevronLeft, ChevronRight, Clock, Copy, Download,
   FileImage, Film, MessageCircleMore, Moon, Pause, Play, Plus, RotateCcw, Sun, Trash2, Undo2, X, type IconNode,
@@ -41,13 +42,6 @@ const ControlsFocus = Mount.make("ControlsFocus", { args: { preview: Schema.Bool
     const events = new AbortController()
     const { signal } = events
     controls.addEventListener("focusin", e => { focused = e.target as Node }, { signal })
-    // An auto popover stays open when Tab leaves it, covering whatever gets focus next.
-    controls.addEventListener("focusout", e => {
-      const menu = controls.querySelector<HTMLElement>(".menu")!
-      const next = e.relatedTarget
-      if (next instanceof Element && !next.matches(".export") && !menu.contains(next)
-        && menu.matches(":popover-open")) menu.hidePopover()
-    }, { signal })
     return Stream.runForEach(changes, () => Effect.sync(() => {
       if (focused && !focused.isConnected && document.activeElement === document.body) {
         controls.querySelector<HTMLButtonElement>(".play")?.focus({ preventScroll: true })
@@ -134,9 +128,39 @@ function tool(h: H, label: string, paths: IconNode, action: Action) {
 // Keyboard and assistive-tech clicks have no pointer click count.
 const byKeyboard = (click: { readonly clickCount: number }) => click.clickCount === 0
 
-function exportOption(h: H, label: string, paths: IconNode, kind: typeof Format.Type) {
-  return h.button.attrs({ popovertarget: "formats", popovertargetaction: "hide" })
-    .on("click", Msg.Export({ kind })).children(icon(h, paths, 16), label)
+const exports = [
+  { value: "copy", label: "Copy image", glyph: Copy },
+  { value: "png", label: "Download PNG", glyph: FileImage },
+  { value: "gif", label: "Animated GIF", glyph: Film },
+] as const
+
+function exportMenu(h: H, s: State, empty: boolean) {
+  const busy = h.isRunning(Share)
+  return Menu(h, {
+    key: "export",
+    props: {
+      open: s.menu, disabled: empty || busy, modal: false, align: "end", sideOffset: 6,
+      items: exports.map(({ value, label }) => ({ value, label })),
+    },
+    onEmit: {
+      RequestedOpen: () => Msg.OpenExport(),
+      RequestedClose: () => Msg.CloseExport(),
+      Picked: ({ value }) => Msg.Export({ kind: value as typeof Format.Type }),
+      Highlighted: () => undefined,
+      RequestedQuery: () => undefined,
+      Settled: () => undefined,
+    },
+    view: menu => h.div.class("export-menu").children(
+      // A disabled button drops focus, so a running export only marks itself unavailable.
+      Button(h, { element: menu.trigger({ element: h.button }), props: { disabled: empty || busy, focusableWhenDisabled: busy } })
+        .class("primary export")
+        .children(h.span.children(busy ? "Exporting…" : "Export"), icon(h, Download, 15)),
+      menu.positioner(h.div.class("positioner")).children(
+        menu.popup(h.div.class("menu")).children(exports.map(({ value, label, glyph }) =>
+          menu.item({ element: h.div, value }).children(icon(h, glyph, 16), label))),
+      ),
+    ),
+  })
 }
 
 function toolbar(h: H, s: State) {
@@ -163,7 +187,6 @@ function controls(h: H, s: State) {
   const chat = current(s)
   const empty = !chat.lines.some(l => l.text.trim())
   const playing = s.time !== null
-  const busy = h.isRunning(Share)
   const duration = playing ? timeline(chat).duration : 0
   const playLabel = s.playing ? "Pause" : "Play"
   return h.div.class("controls").onMount(ControlsFocus({ preview: playing })).children(
@@ -183,16 +206,7 @@ function controls(h: H, s: State) {
         .attr("aria-pressed", chat.typing ? "true" : "false"),
       tool(h, "Stop playback", X, Msg.Stop()).key("stop"),
     ] : null,
-    // A disabled button drops focus, so a running export only marks itself unavailable.
-    h.button.key("export").class("primary export").disabled(empty)
-      .attrs({ popovertarget: busy ? "" : "formats", "aria-disabled": busy ? "true" : "false" })
-      .children(h.span.children(busy ? "Exporting…" : "Export"), icon(h, Download, 15)),
-    h.div.key("formats").id("formats").class("menu")
-      .attrs({ popover: "auto", role: "group", "aria-label": "Export as" }).children(
-      exportOption(h, "Copy image", Copy, "copy"),
-      exportOption(h, "Download PNG", FileImage, "png"),
-      exportOption(h, "Animated GIF", Film, "gif"),
-    ),
+    exportMenu(h, s, empty),
   )
 }
 
