@@ -1,5 +1,6 @@
-import { Effect, Schema, type Scope } from "effect"
+import { Effect, Schema } from "effect"
 import { Command } from "effect/ui"
+import { HtmlFiles } from "effect/ui/html"
 import { Chat } from "./chat"
 import { Format } from "./state"
 import { draw, layout, type Scene } from "./render"
@@ -53,22 +54,7 @@ function png(canvas: HTMLCanvasElement, scene: Scene) {
   })
 }
 
-const download = Effect.fn("Bubbles.download")(function*(blob: Blob, filename: string, scope: Scope.Scope) {
-  const url = yield* Effect.try(() => URL.createObjectURL(blob))
-  // Keep the URL alive while the browser starts downloading, at most until unmount.
-  yield* Effect.sleep("30 seconds").pipe(
-    Effect.ensuring(Effect.sync(() => URL.revokeObjectURL(url))),
-    Effect.forkIn(scope, { startImmediately: true }),
-  )
-  yield* Effect.try(() => {
-    const link = document.createElement("a")
-    link.href = url
-    link.download = filename
-    link.click()
-  })
-})
-
-const exportChat = Effect.fn("Bubbles.export")(function*(chat: Chat, kind: typeof Format.Type, scope: Scope.Scope) {
+const exportChat = Effect.fn("Bubbles.export")(function*(chat: Chat, kind: typeof Format.Type) {
   const scene = yield* Effect.try(() => layout(chat))
   if (scene.height > (kind === "gif" ? 2400 : 8000)) {
     return yield* new ExportFailed({ reason: "This conversation is too tall. Try fewer messages or smaller text." })
@@ -79,7 +65,9 @@ const exportChat = Effect.fn("Bubbles.export")(function*(chat: Chat, kind: typeo
     return "Image copied"
   }
   const blob = yield* (kind === "gif" ? gif(canvas, scene) : Effect.tryPromise(() => png(canvas, scene)))
-  yield* download(blob, "bubbles." + kind, scope)
+  yield* HtmlFiles.download(new File([blob], "bubbles." + kind, { type: blob.type })).pipe(
+    Effect.catchDefect(() => Effect.fail(new ExportFailed({ reason: "Couldn’t download the " + kind.toUpperCase() + "." }))),
+  )
   return kind.toUpperCase() + " downloaded"
 })
 
@@ -88,12 +76,9 @@ export class Share extends Command.Service<Share>()("Bubbles/Export", {
   success: Schema.String,
   error: ExportFailed,
 }) {
-  static readonly layer = this.toLayer(Effect.gen(function*() {
-    const scope = yield* Effect.scope
-    return ({ chat, kind }) => exportChat(chat, kind, scope).pipe(
-      Effect.catchTag("UnknownError", () => Effect.fail(new ExportFailed({
-        reason: kind === "copy" ? "Couldn’t copy. Try downloading a PNG instead." : "Couldn’t create the " + kind.toUpperCase() + ".",
-      }))),
-    )
-  }))
+  static readonly layer = this.toLayer(({ chat, kind }) => exportChat(chat, kind).pipe(
+    Effect.catchTag("UnknownError", () => Effect.fail(new ExportFailed({
+      reason: kind === "copy" ? "Couldn’t copy. Try downloading a PNG instead." : "Couldn’t create the " + kind.toUpperCase() + ".",
+    }))),
+  ))
 }
