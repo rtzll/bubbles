@@ -8,6 +8,20 @@ test.beforeEach(async ({ page }) => {
   await expect(message(page, 1)).toBeVisible()
 })
 
+test("Enter during composition adds no message and reset restores the original text", async ({ page }) => {
+  const first = message(page, 1)
+  const original = await first.inputValue()
+  await first.fill("Draft")
+  await first.dispatchEvent("compositionstart")
+  await first.dispatchEvent("keydown", { key: "Enter", isComposing: true })
+  await expect(first).toBeFocused()
+  await expect(page.locator("textarea")).toHaveCount(4)
+
+  // Focus can leave the field without a compositionend event.
+  await button(page, "Reset Table for two").press("Enter")
+  await expect(first).toHaveValue(original)
+})
+
 test("deleting, undoing and resetting from the keyboard never drops focus", async ({ page }) => {
   await button(page, "Delete message").first().press("Enter")
   await expect(message(page, 1)).toBeFocused()
