@@ -81,8 +81,12 @@ test("denied clipboard access leaves the conversation available for download", a
 
 test("Copy image writes to the clipboard during the click", async ({ page }) => {
   await page.evaluate(() => {
+    let click: MouseEvent | undefined
+    window.addEventListener("click", event => { click = event }, { capture: true })
     Object.defineProperty(navigator, "clipboard", {
-      value: { write: () => (document.body.dataset.during = window.event?.type ?? "later", Promise.resolve()) },
+      value: { write: async () => {
+        document.body.dataset.during = click?.currentTarget ? "click" : "later"
+      } },
     })
   })
   await button(page, "Export").click()
