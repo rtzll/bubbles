@@ -50,7 +50,20 @@ The build type-checks the app and tests, then writes a static site to `dist/`.
 
 ## Testing
 
-`bun test` runs the unit and Effect UI tests. It also runs [fast-check properties](tests/properties.test.ts) for Unicode wrapping, playback, GIF frame timing and draft migration. If a property fails, fast-check prints a minimal input, seed and path.
+With [just](https://github.com/casey/just), `just setup` installs the locked dependencies and test browsers, then:
+
+```sh
+just check      # format, lint, types, seeded tests, browser tests and production build (what CI runs)
+just fmt        # write formatting
+just stress 42  # ten times the property cases and 2,500 Tear sequences from this seed
+just dry-run    # production build and deployment package, without publishing
+```
+
+Each recipe forwards to a script in [package.json](package.json), so `bun run check` works without just.
+
+`bun test` runs the unit and Effect UI tests. It also runs [fast-check properties](tests/properties.test.ts) for Unicode wrapping, playback, GIF frame timing and draft migration. If a property fails, fast-check prints a minimal input, seed and path. The seed is fixed; set `PBT_SEED` to try another.
+
+A [Tear simulation](tests/editor.tear.ts) mixes edits, undo, playback frames, reloads and full storage, checking saved drafts and the playback position after every step. A failing sequence is shrunk and printed with a replay command.
 
 Use the Node version in `.node-version` for the browser tools. [Playwright](tests/e2e/) builds the app and starts a local preview on port 4173. It tests editing, drags, persistence and playback in desktop Chromium and emulated mobile WebKit. Export tests decode downloaded PNGs and GIFs, check pixels and timing, and exercise failure recovery.
 
@@ -59,7 +72,7 @@ bunx playwright install --only-shell chromium webkit
 bun run test:e2e
 ```
 
-[GitHub Actions](.github/workflows/test.yml) runs both suites on pull requests and pushes to `main`. Failed browser tests keep traces in `test-results/` and upload them as a CI artifact.
+[GitHub Actions](.github/workflows/test.yml) runs `bun run check` on pull requests and pushes to `main`. Failed browser tests keep traces in `test-results/` and upload them as a CI artifact.
 
 For randomized exploration, install Chrome or Chromium on Apple silicon macOS or Linux (x64 or arm64). [Bombadil](tests/bombadil/editor.ts) runs separately in a fresh headless browser against port 4174. It mixes edits, drags, playback, template switches and reloads while checking the editor against saved drafts.
 
