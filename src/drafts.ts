@@ -8,7 +8,10 @@ export const draftKey = "bubbles.studio.v4"
 
 // Accessing localStorage itself can throw when storage is disabled.
 export const browserStorage = Layer.unwrap(
-  Effect.try(() => window.localStorage).pipe(
+  Effect.try({
+    try: () => window.localStorage,
+    catch: cause => new KeyValueStore.KeyValueStoreError({ method: "open", message: "Storage blocked", cause }),
+  }).pipe(
     Effect.match({
       onSuccess: storage => KeyValueStore.layerStorage(() => storage),
       onFailure: () => KeyValueStore.layerMemory,

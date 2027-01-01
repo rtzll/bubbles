@@ -29,7 +29,7 @@ import { Drag } from "./drag"
 import { Save } from "./drafts"
 import { Share } from "./export"
 
-const Center = Mount.make("CenterExample", { args: { index: Schema.Number } }, (strip: HTMLDivElement, _, changes) => {
+const Center = Mount.make("CenterExample", { args: { index: Schema.Finite } }, (strip: HTMLDivElement, _, changes) => {
   function center(thumb: HTMLElement, behavior: ScrollBehavior) {
     strip.scrollTo({ left: thumb.offsetLeft + (thumb.offsetWidth - strip.clientWidth) / 2, behavior })
   }

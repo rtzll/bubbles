@@ -8,9 +8,9 @@ export const State = Schema.Struct({
   library: Library,
   previous: Schema.NullOr(Chat),
   // The message the last undoable move carried, so Undo can follow it.
-  moved: Schema.NullOr(Schema.Number),
+  moved: Schema.NullOr(Schema.Finite),
   playing: Schema.Boolean,
-  time: Schema.NullOr(Schema.Number),
+  time: Schema.NullOr(Schema.Finite),
   notice: Schema.String,
   menu: Schema.Boolean,
 })
@@ -18,21 +18,21 @@ export type State = typeof State.Type
 
 export const Msg = UiSchema.TaggedEnum({
   Change: { patch: Chat.mapFields(fields => Struct.map(Struct.omit(fields, ["lines"]), Schema.optionalKey)) },
-  Choose: { index: Schema.Number },
-  Swap: { id: Schema.Number },
-  Write: { id: Schema.Number, text: Schema.String },
-  Add: { index: Schema.Number, me: Schema.Boolean },
+  Choose: { index: Schema.Finite },
+  Swap: { id: Schema.Finite },
+  Write: { id: Schema.Finite, text: Schema.String },
+  Add: { index: Schema.Finite, me: Schema.Boolean },
   // `focus` is set for keyboard and assistive-tech activation, where the control that
   // had focus goes away. Pointer input leaves focus alone.
-  Remove: { id: Schema.Number, focus: Schema.NullOr(Schema.Literals(["previous", "next"])) },
-  Move: { id: Schema.Number, index: Schema.Number, flip: Schema.Boolean },
+  Remove: { id: Schema.Finite, focus: Schema.NullOr(Schema.Literals(["previous", "next"])) },
+  Move: { id: Schema.Finite, index: Schema.Finite, flip: Schema.Boolean },
   Reset: { focus: Schema.Boolean },
   Undo: { focus: Schema.Boolean },
   Stamp: { focus: Schema.Boolean },
   Play: {},
   Stop: {},
-  Tick: { delta: Schema.Number },
-  Seek: { time: Schema.Number },
+  Tick: { delta: Schema.Finite },
+  Seek: { time: Schema.Finite },
   OpenExport: {},
   CloseExport: {},
   Export: { kind: Format },
