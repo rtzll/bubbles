@@ -79,6 +79,7 @@ function messages(s: State): (typeof Msg.Type)[] {
     Msg.Tick({ delta: 16 }),
     Msg.Tick({ delta: 60_000 }),
     Msg.Seek({ time: duration / 2 }),
+    Msg.Seek({ time: duration - 1 }),
     Msg.Seek({ time: duration }),
     Msg.OpenExport(),
     Msg.CloseExport(),
@@ -182,10 +183,20 @@ export default test<Action, { last: Last }, { bubbles: typeof bubbles }>({
         }
         assert(model.time === before.model.time && model.playing === before.model.playing, "settings keep playback")
         break
-      case "Tick":
-        if (!before.model.playing) expect(model, "a late frame does nothing").toEqual(before.model)
-        else if (model.time === null) ctx.collect("playback finished")
+      case "Tick": {
+        if (!before.model.playing) {
+          expect(model, "a late frame does nothing").toEqual(before.model)
+          break
+        }
+        // Even a long gap after a hidden tab advances at most 100 ms of animation.
+        const next = before.model.time! + Math.min(msg.delta, 100) * chat.speed
+        const finished = next >= timeline(chat).duration
+        expect(model.time, "playback advances at the chosen speed").toEqual(finished ? null : next)
+        expect(model.playing, "the last frame stops playback").toEqual(!finished)
+        if (finished) ctx.collect("playback finished")
+        else if (msg.delta > 100) ctx.collect("long frame")
         break
+      }
       case "Write":
       case "Swap":
       case "Add":

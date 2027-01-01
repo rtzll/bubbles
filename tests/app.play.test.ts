@@ -5,7 +5,7 @@ import { TestClock } from "effect/testing"
 import { HtmlLocator, HtmlPlay, TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
 import { App } from "../src/app"
-import { defaults, initial } from "../src/chat"
+import { defaults, initial, timeline } from "../src/chat"
 import { ExportFailed, Share } from "../src/export"
 import { current, Msg } from "../src/state"
 
@@ -54,6 +54,24 @@ test("only an active preview consumes animation frames", () =>
     yield* play.click(button("Stop playback"))
     expect(play.root.model()?.time).toBeNull()
     yield* play.expect(field(1)).toHaveValue(initial.lines[0].text)
+  }).pipe(Effect.scoped, Effect.provide(host), Effect.runPromise))
+
+test("a long frame reaches the end exactly once and later frames stay idle", () =>
+  Effect.gen(function* () {
+    const play = yield* HtmlPlay.make(App, defaults)
+    play.root.send(Msg.Seek({ time: timeline(initial).duration - 101 }))
+    play.root.send(Msg.Play())
+    yield* TestHost.settle
+    yield* TestAnimationFrames.fire(60_000)
+    yield* TestHost.settle
+    expect(play.root.model()?.time).toBe(timeline(initial).duration - 1)
+    yield* TestAnimationFrames.fire(1)
+    yield* TestHost.settle
+    expect(play.root.model()?.time).toBeNull()
+    expect(play.root.model()?.playing).toBe(false)
+    yield* TestAnimationFrames.fire(16)
+    yield* TestHost.settle
+    expect(play.root.model()?.time).toBeNull()
   }).pipe(Effect.scoped, Effect.provide(host), Effect.runPromise))
 
 test("a failed copy can be retried as PNG and only the latest notice timer applies", () =>
