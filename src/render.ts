@@ -17,13 +17,14 @@ export function wrap(text: string, fits: (s: string) => boolean) {
         if (!word.trim()) continue
       }
       if (fits(word)) line += word
-      else for (const { segment } of graphemes.segment(word)) {
-        if (line && !fits(line + segment)) {
-          rows.push(line)
-          line = ""
+      else
+        for (const { segment } of graphemes.segment(word)) {
+          if (line && !fits(line + segment)) {
+            rows.push(line)
+            line = ""
+          }
+          line += segment
         }
-        line += segment
-      }
     }
     rows.push(line.trimEnd())
   }
@@ -70,16 +71,24 @@ function bubble(ctx: CanvasRenderingContext2D, w: number, h: number, tail: boole
   ctx.restore()
 }
 
-export function draw(canvas: HTMLCanvasElement, scene: Scene, time: number, scale: number,
-  motion = true, top = 0, height = scene.height) {
+export function draw(
+  canvas: HTMLCanvasElement,
+  scene: Scene,
+  time: number,
+  scale: number,
+  motion = true,
+  top = 0,
+  height = scene.height,
+) {
   const { chat, boxes, font, leading } = scene
-  const w = Math.round(width * scale), h = Math.round(height * scale)
+  const w = Math.round(width * scale),
+    h = Math.round(height * scale)
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w
     canvas.height = h
   }
   const ctx = canvas.getContext("2d")!
-  ctx.setTransform(w / width, 0, 0, h / height, 0, -top * h / height)
+  ctx.setTransform(w / width, 0, 0, h / height, 0, (-top * h) / height)
   ctx.fillStyle = chat.dark ? "#000" : "#fff"
   ctx.fillRect(0, top, width, height)
   const received = chat.dark ? "#2d2d30" : "#e9e9eb"

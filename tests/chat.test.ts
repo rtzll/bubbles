@@ -5,7 +5,12 @@ import { frames } from "../src/export"
 
 test("the carousel starts with the wine joke in light mode and alternates themes", () => {
   expect(examples.map(e => e.name)).toEqual([
-    "Table for two", "Room service", "The shortcut", "Ocean view", "Bean", "Blank conversation",
+    "Table for two",
+    "Room service",
+    "The shortcut",
+    "Ocean view",
+    "Bean",
+    "Blank conversation",
   ])
   expect(examples.slice(0, -1).map(e => e.chat.dark)).toEqual([false, true, false, true, false])
 })
@@ -61,10 +66,9 @@ test("GIF holds pauses and omits typing frames when disabled", () => {
   const times = frames({ chat: initial, boxes, duration }).map(frame => frame.at)
   expect(times[0]).toBe(0)
   expect(times).toContain(boxes[1].at - 800)
-  expect(times.every((t, i) => !i || t > times[i-1])).toBe(true)
+  expect(times.every((t, i) => !i || t > times[i - 1])).toBe(true)
   expect(frames({ chat: { ...initial, typing: false }, boxes, duration })[1].at).toBe(boxes[1].at)
 })
-
 
 test("empty fields can be edited but do not appear in playback or exports", () => {
   const chat = { ...initial, lines: [{ id: 1, me: true, text: "" }] }

@@ -70,11 +70,15 @@ test("long drafts keep a sharp canvas at both ends and a recognizable thumbnail"
   for (const n of [1, 250, 500, 1]) {
     const field = page.getByLabel("Message " + n, { exact: true })
     await field.scrollIntoViewIfNeeded()
-    await expect.poll(() => field.evaluate(el => {
-      const canvas = document.querySelector<HTMLCanvasElement>(".sheet canvas")!
-      const image = canvas.getBoundingClientRect()
-      const box = el.getBoundingClientRect()
-      return canvas.width >= image.width && image.top <= box.top && image.bottom >= box.bottom
-    })).toBe(true)
+    await expect
+      .poll(() =>
+        field.evaluate(el => {
+          const canvas = document.querySelector<HTMLCanvasElement>(".sheet canvas")!
+          const image = canvas.getBoundingClientRect()
+          const box = el.getBoundingClientRect()
+          return canvas.width >= image.width && image.top <= box.top && image.bottom >= box.bottom
+        }),
+      )
+      .toBe(true)
   }
 })

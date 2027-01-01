@@ -10,16 +10,21 @@ import { ExportFailed, Share } from "../src/export"
 import { current, Msg } from "../src/state"
 
 const host = Layer.mergeAll(
-  TestHost.layer(), TestAnimationFrames.layer, KeyValueStore.layerMemory, TestClock.layer(),
-  Share.toLayer(({ kind }) => kind === "copy"
-    ? Effect.fail(new ExportFailed({ reason: "Clipboard blocked" }))
-    : Effect.sleep("1 second").pipe(Effect.as(kind.toUpperCase() + " downloaded"))),
+  TestHost.layer(),
+  TestAnimationFrames.layer,
+  KeyValueStore.layerMemory,
+  TestClock.layer(),
+  Share.toLayer(({ kind }) =>
+    kind === "copy"
+      ? Effect.fail(new ExportFailed({ reason: "Clipboard blocked" }))
+      : Effect.sleep("1 second").pipe(Effect.as(kind.toUpperCase() + " downloaded")),
+  ),
 )
 const button = (name: string) => HtmlLocator.role("button", { name })
 const field = (n: number) => HtmlLocator.label("Message " + n)
 
 test("inline editing, keyboard insertion, focus and undo work across templates", () =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const play = yield* HtmlPlay.make(App, defaults)
     yield* play.type(field(1), "Hello")
     yield* play.keydown(field(1), "Enter")
@@ -36,7 +41,7 @@ test("inline editing, keyboard insertion, focus and undo work across templates",
   }).pipe(Effect.scoped, Effect.provide(host), Effect.runPromise))
 
 test("only an active preview consumes animation frames", () =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const play = yield* HtmlPlay.make(App, defaults)
     yield* play.click(button("Play"))
     yield* TestAnimationFrames.fire(32)
@@ -52,7 +57,7 @@ test("only an active preview consumes animation frames", () =>
   }).pipe(Effect.scoped, Effect.provide(host), Effect.runPromise))
 
 test("a failed copy can be retried as PNG and only the latest notice timer applies", () =>
-  Effect.gen(function*() {
+  Effect.gen(function* () {
     const play = yield* HtmlPlay.make(App, defaults)
     const notice = HtmlLocator.role("status")
     play.root.send(Msg.Export({ kind: "copy" }))

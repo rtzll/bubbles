@@ -44,9 +44,11 @@ test("looping GIF reveals the reply and respects double speed to the nearest cen
   const bytes = await download(page, "gif")
   const gif = parseGIF(Uint8Array.from(bytes).buffer)
   expect([gif.lsd.width, gif.lsd.height]).toEqual([780, 252])
-  expect(gif.frames).toContainEqual(expect.objectContaining({
-    application: expect.objectContaining({ id: "NETSCAPE2.0", blocks: new Uint8Array([1, 0, 0]) }),
-  }))
+  expect(gif.frames).toContainEqual(
+    expect.objectContaining({
+      application: expect.objectContaining({ id: "NETSCAPE2.0", blocks: new Uint8Array([1, 0, 0]) }),
+    }),
+  )
   const frames = decompressFrames(gif, true)
   expect(frames).toHaveLength(6)
   const reply = (index: number) => frames[index].patch[(172 * 780 + 60) * 4]
@@ -82,11 +84,19 @@ test("denied clipboard access leaves the conversation available for download", a
 test("Copy image writes to the clipboard during the click", async ({ page }) => {
   await page.evaluate(() => {
     let click: MouseEvent | undefined
-    window.addEventListener("click", event => { click = event }, { capture: true })
+    window.addEventListener(
+      "click",
+      event => {
+        click = event
+      },
+      { capture: true },
+    )
     Object.defineProperty(navigator, "clipboard", {
-      value: { write: async () => {
-        document.body.dataset.during = click?.currentTarget ? "click" : "later"
-      } },
+      value: {
+        write: async () => {
+          document.body.dataset.during = click?.currentTarget ? "click" : "later"
+        },
+      },
     })
   })
   await button(page, "Export").click()

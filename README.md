@@ -17,13 +17,13 @@ Create imaginary conversations, edit every message and share them as screenshots
 
 Each thumbnail keeps its own draft. The reset arrow restores the original example. **Undo** brings your edit back.
 
-| Shortcut | Action |
-| --- | --- |
+| Shortcut              | Action                                                    |
+| --------------------- | --------------------------------------------------------- |
 | Enter / Shift + Enter | Add a message from the same speaker / insert a line break |
-| ⌘ or Ctrl + / | Switch speaker |
-| Option or Alt + ↑ / ↓ | Move the current message |
-| Escape | Cancel a drag |
-| ← / → | Browse examples when a thumbnail has focus |
+| ⌘ or Ctrl + /         | Switch speaker                                            |
+| Option or Alt + ↑ / ↓ | Move the current message                                  |
+| Escape                | Cancel a drag                                             |
+| ← / →                 | Browse examples when a thumbnail has focus                |
 
 ## Privacy
 

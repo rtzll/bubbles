@@ -45,4 +45,6 @@ export const field = (id: number) => Html.ref("line-" + id, "textarea")
 export const stampField = Html.ref("stamp", "input")
 export const firstMessage = Html.ref("first", "button")
 export const thumbnail = (index: number) => Html.ref("example-" + index, "button")
-export function current(s: State) { return s.library.drafts[s.library.current] }
+export function current(s: State) {
+  return s.library.drafts[s.library.current]
+}

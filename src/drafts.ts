@@ -7,12 +7,14 @@ import { Msg } from "./state"
 export const draftKey = "bubbles.studio.v4"
 
 // Accessing localStorage itself can throw when storage is disabled.
-export const browserStorage = Layer.unwrap(Effect.try(() => window.localStorage).pipe(
-  Effect.match({
-    onSuccess: storage => KeyValueStore.layerStorage(() => storage),
-    onFailure: () => KeyValueStore.layerMemory,
-  }),
-))
+export const browserStorage = Layer.unwrap(
+  Effect.try(() => window.localStorage).pipe(
+    Effect.match({
+      onSuccess: storage => KeyValueStore.layerStorage(() => storage),
+      onFailure: () => KeyValueStore.layerMemory,
+    }),
+  ),
+)
 
 const libraries = Effect.map(KeyValueStore.KeyValueStore, store => KeyValueStore.toSchemaStore(store, Library))
 const versions = [
@@ -21,7 +23,7 @@ const versions = [
   ["bubbles.studio.v2", 7],
 ] as const
 
-export const loadLibrary = Effect.gen(function*() {
+export const loadLibrary = Effect.gen(function* () {
   const saved = yield* libraries
   // Decode each version independently. A broken entry needn't hide an older draft.
   for (const [key, count] of versions) {
@@ -48,18 +50,18 @@ export const loadLibrary = Effect.gen(function*() {
 // Create the schema store once per mount. Warn once per run of failed writes.
 export const saveChanges = (changes: Stream.Stream<Library>) =>
   Stream.fromEffect(libraries).pipe(
-    Stream.flatMap(store => changes.pipe(
-      Stream.mapEffect(library => Effect.isFailure(store.set(draftKey, library))),
-    )),
+    Stream.flatMap(store => changes.pipe(Stream.mapEffect(library => Effect.isFailure(store.set(draftKey, library))))),
     Stream.changes,
     Stream.filter(failed => failed),
     Stream.map(() => Msg.Notice({ text: "Couldn’t save changes in this browser." })),
   )
 
-export const Save = Mount.makeStream("Drafts", { args: { library: Library } },
-  (_: HTMLElement, __, changes) => saveChanges(changes.pipe(
-    // The first value came from storage. Wait for an edit before writing it back.
-    Stream.drop(1),
-    Stream.map(({ library }) => library),
-  )),
+export const Save = Mount.makeStream("Drafts", { args: { library: Library } }, (_: HTMLElement, __, changes) =>
+  saveChanges(
+    changes.pipe(
+      // The first value came from storage. Wait for an edit before writing it back.
+      Stream.drop(1),
+      Stream.map(({ library }) => library),
+    ),
+  ),
 )

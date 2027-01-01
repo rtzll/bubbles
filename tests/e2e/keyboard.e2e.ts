@@ -116,8 +116,11 @@ test("narrow playback tabs through the controls row before the playhead", async 
   await button(page, "Play").press("Enter")
   await button(page, "Pause").press("Enter")
   const order = [
-    page.getByLabel("Playback speed"), button(page, "Typing dots"), button(page, "Stop playback"),
-    button(page, "Export"), page.getByRole("slider"),
+    page.getByLabel("Playback speed"),
+    button(page, "Typing dots"),
+    button(page, "Stop playback"),
+    button(page, "Export"),
+    page.getByRole("slider"),
   ]
   for (const control of order) {
     await page.keyboard.press("Tab")

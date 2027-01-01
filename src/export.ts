@@ -16,16 +16,19 @@ export function frames(scene: Pick<Scene, "chat" | "duration"> & { boxes: readon
   }
   // GIF stores centiseconds. Round boundaries so errors never accumulate across frames.
   const boundary = (ms: number) => Math.round(ms / scene.chat.speed / 10) * 10
-  return [...times].sort((a, b) => a - b).map((at, i, sorted) => ({
-    at, delay: boundary(sorted[i + 1] ?? scene.duration) - boundary(at),
-  }))
+  return [...times]
+    .sort((a, b) => a - b)
+    .map((at, i, sorted) => ({
+      at,
+      delay: boundary(sorted[i + 1] ?? scene.duration) - boundary(at),
+    }))
 }
 
 export class ExportFailed extends Schema.TaggedError<ExportFailed>()("ExportFailed", {
   reason: Schema.String,
 }) {}
 
-const gif = Effect.fn("Bubbles.gif")(function*(canvas: HTMLCanvasElement, scene: Scene) {
+const gif = Effect.fn("Bubbles.gif")(function* (canvas: HTMLCanvasElement, scene: Scene) {
   const { GIFEncoder, quantize, applyPalette } = yield* Effect.tryPromise(() => import("gifenc"))
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!
   const encoder = yield* Effect.try(() => GIFEncoder())
@@ -50,11 +53,11 @@ const gif = Effect.fn("Bubbles.gif")(function*(canvas: HTMLCanvasElement, scene:
 function png(canvas: HTMLCanvasElement, scene: Scene) {
   return new Promise<Blob>((resolve, reject) => {
     draw(canvas, scene, scene.duration, Math.min(3, 8000 / scene.height))
-    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Couldn’t create the PNG.")))
+    canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error("Couldn’t create the PNG."))))
   })
 }
 
-const exportChat = Effect.fn("Bubbles.export")(function*(chat: Chat, kind: typeof Format.Type) {
+const exportChat = Effect.fn("Bubbles.export")(function* (chat: Chat, kind: typeof Format.Type) {
   const scene = yield* Effect.try(() => layout(chat))
   if (scene.height > (kind === "gif" ? 2400 : 8000)) {
     return yield* new ExportFailed({ reason: "This conversation is too tall. Try fewer messages or smaller text." })
@@ -64,9 +67,11 @@ const exportChat = Effect.fn("Bubbles.export")(function*(chat: Chat, kind: typeo
     yield* Effect.tryPromise(() => navigator.clipboard.write([new ClipboardItem({ "image/png": png(canvas, scene) })]))
     return "Image copied"
   }
-  const blob = yield* (kind === "gif" ? gif(canvas, scene) : Effect.tryPromise(() => png(canvas, scene)))
+  const blob = yield* kind === "gif" ? gif(canvas, scene) : Effect.tryPromise(() => png(canvas, scene))
   yield* HtmlFiles.download(new File([blob], "bubbles." + kind, { type: blob.type })).pipe(
-    Effect.catchDefect(() => Effect.fail(new ExportFailed({ reason: "Couldn’t download the " + kind.toUpperCase() + "." }))),
+    Effect.catchDefect(() =>
+      Effect.fail(new ExportFailed({ reason: "Couldn’t download the " + kind.toUpperCase() + "." })),
+    ),
   )
   return kind.toUpperCase() + " downloaded"
 })
@@ -76,9 +81,18 @@ export class Share extends Command.Service<Share>()("Bubbles/Export", {
   success: Schema.String,
   error: ExportFailed,
 }) {
-  static readonly layer = this.toLayer(({ chat, kind }) => exportChat(chat, kind).pipe(
-    Effect.catchTag("UnknownError", () => Effect.fail(new ExportFailed({
-      reason: kind === "copy" ? "Couldn’t copy. Try downloading a PNG instead." : "Couldn’t create the " + kind.toUpperCase() + ".",
-    }))),
-  ))
+  static readonly layer = this.toLayer(({ chat, kind }) =>
+    exportChat(chat, kind).pipe(
+      Effect.catchTag("UnknownError", () =>
+        Effect.fail(
+          new ExportFailed({
+            reason:
+              kind === "copy"
+                ? "Couldn’t copy. Try downloading a PNG instead."
+                : "Couldn’t create the " + kind.toUpperCase() + ".",
+          }),
+        ),
+      ),
+    ),
+  )
 }

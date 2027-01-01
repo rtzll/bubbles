@@ -4,10 +4,12 @@ import { Msg } from "./state"
 
 // An unfocused bubble can be picked up. Once editing, dragging selects text normally.
 export const Drag = Mount.makeStream("BubbleDrag", {}, (sheet: HTMLDivElement) =>
-  Stream.callback<typeof Msg.Type>(queue => Effect.acquireRelease(
-    Effect.sync(() => attach(sheet, message => Queue.offerUnsafe(queue, message))),
-    detach => Effect.sync(detach),
-  )),
+  Stream.callback<typeof Msg.Type>(queue =>
+    Effect.acquireRelease(
+      Effect.sync(() => attach(sheet, message => Queue.offerUnsafe(queue, message))),
+      detach => Effect.sync(detach),
+    ),
+  ),
 )
 
 function attach(sheet: HTMLElement, send: (msg: typeof Msg.Type) => void) {
@@ -44,9 +46,19 @@ function attach(sheet: HTMLElement, send: (msg: typeof Msg.Type) => void) {
         ghost.width = Math.round(rect.width * scale)
         ghost.height = Math.round(rect.height * scale)
         const painted = source.getBoundingClientRect()
-        ghost.getContext("2d")!.drawImage(source,
-          (rect.left - painted.left) * scale, (rect.top - painted.top) * scale,
-          ghost.width, ghost.height, 0, 0, ghost.width, ghost.height)
+        ghost
+          .getContext("2d")!
+          .drawImage(
+            source,
+            (rect.left - painted.left) * scale,
+            (rect.top - painted.top) * scale,
+            ghost.width,
+            ghost.height,
+            0,
+            0,
+            ghost.width,
+            ghost.height,
+          )
         ghost.className = "ghost"
         ghost.style.cssText = `width:${rect.width}px;height:${rect.height}px;left:${rect.left}px;top:${rect.top}px`
         ghost.style.borderRadius = getComputedStyle(input).borderRadius
@@ -58,7 +70,7 @@ function attach(sheet: HTMLElement, send: (msg: typeof Msg.Type) => void) {
       ghost.style.transform = `translate3d(${offset}px,${dy}px,0)`
       const center = rect.top + rect.height / 2 + dy
       target = rects.filter((r, i) => i !== start && r.top + r.height / 2 < center).length
-      flip = target === start && (bubble.classList.contains("me") ? -dx : dx) > bounds.width * .24
+      flip = target === start && (bubble.classList.contains("me") ? -dx : dx) > bounds.width * 0.24
       const gap = target > start ? target + 1 : target
       const above = rects[gap - 1]?.bottom ?? rects[0].top - 12
       const below = rects[gap]?.top ?? rects[rects.length - 1].bottom + 12
@@ -79,25 +91,41 @@ function attach(sheet: HTMLElement, send: (msg: typeof Msg.Type) => void) {
     }
     const options = { signal: listeners.signal }
     window.addEventListener("pointermove", move, options)
-    window.addEventListener("pointercancel", e => {
-      if (e.pointerId === event.pointerId) cancel()
-    }, options)
-    window.addEventListener("keydown", e => {
-      if (e.key === "Escape") cancel()
-    }, options)
+    window.addEventListener(
+      "pointercancel",
+      e => {
+        if (e.pointerId === event.pointerId) cancel()
+      },
+      options,
+    )
+    window.addEventListener(
+      "keydown",
+      e => {
+        if (e.key === "Escape") cancel()
+      },
+      options,
+    )
     window.addEventListener("blur", cancel, options)
-    window.addEventListener("pointerup", e => {
-      if (e.pointerId !== event.pointerId) return
-      cancel()
-      if (target !== start || flip) send(Msg.Move({ id: Number(input.dataset.id), index: target, flip }))
-    }, options)
+    window.addEventListener(
+      "pointerup",
+      e => {
+        if (e.pointerId !== event.pointerId) return
+        cancel()
+        if (target !== start || flip) send(Msg.Move({ id: Number(input.dataset.id), index: target, flip }))
+      },
+      options,
+    )
   }
   const events = new AbortController()
   const options = { signal: events.signal }
   sheet.addEventListener("pointerdown", down, options)
-  sheet.addEventListener("mousedown", event => {
-    if (event.target instanceof Element && event.target.closest(".inline-tools")) event.preventDefault()
-  }, options)
+  sheet.addEventListener(
+    "mousedown",
+    event => {
+      if (event.target instanceof Element && event.target.closest(".inline-tools")) event.preventDefault()
+    },
+    options,
+  )
   // After reordering a focused field some touch browsers leave :focus-within stale.
   function focus(e: FocusEvent) {
     if (e.target instanceof HTMLTextAreaElement) {
@@ -106,5 +134,8 @@ function attach(sheet: HTMLElement, send: (msg: typeof Msg.Type) => void) {
   }
   sheet.addEventListener("focusin", focus, options)
   sheet.addEventListener("focusout", focus, options)
-  return () => { cancel(); events.abort() }
+  return () => {
+    cancel()
+    events.abort()
+  }
 }
