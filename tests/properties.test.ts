@@ -4,6 +4,11 @@ import { examples, initial, migrateLibrary, timeline } from "../src/chat"
 import { frames } from "../src/export"
 import { wrap } from "../src/render"
 
+const seed = Number(process.env.PBT_SEED ?? 23)
+// The stress run raises every case count.
+const scale = Number(process.env.PBT_SCALE ?? 1)
+fc.configureGlobal({ seed, numRuns: 100 * scale })
+
 const word = fc.array(fc.constantFrom("a", "界", "e\u0301", "🇩🇪", "👩🏽‍🚀", "👍🏽"), {
   minLength: 1,
   maxLength: 40,
@@ -74,7 +79,7 @@ test("playback skips blanks, preserves order and keeps GIF frames within 5 ms of
       }
       expect(elapsed).toBe(Math.round(duration / speed / 10) * 10)
     }),
-    { numRuns: 250 },
+    { numRuns: 250 * scale },
   )
 })
 
