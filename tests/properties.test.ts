@@ -10,7 +10,7 @@ const word = fc.array(fc.constantFrom("a", "界", "e\u0301", "🇩🇪", "👩�
 })
 
 test("long words wrap only at grapheme boundaries, even in narrow bubbles", () => {
-  fc.assert(
+  void fc.assert(
     fc.property(word, fc.integer({ min: 1, max: 12 }), (letters, width) => {
       const rows = wrap(letters.join(""), s => s.length <= width)
       let offset = 0
@@ -27,7 +27,7 @@ test("long words wrap only at grapheme boundaries, even in narrow bubbles", () =
 })
 
 test("trailing spaces never add a blank row to an exported paragraph", () => {
-  fc.assert(
+  void fc.assert(
     fc.property(word, fc.integer({ min: 1, max: 20 }), (letters, width) => {
       const fits = (s: string) => s.length <= width
       const text = letters.join("")
@@ -51,11 +51,11 @@ const lines = fc
   .map(rows => rows.map((row, id) => ({ ...row, id })))
 
 test("playback skips blanks, preserves order and keeps GIF frames within 5 ms of the timeline", () => {
-  fc.assert(
+  void fc.assert(
     fc.property(lines, fc.boolean(), fc.constantFrom(0.5, 1, 1.5, 2), (rows, typing, speed) => {
       const chat = { ...initial, lines: rows, typing, speed }
       const { events, duration } = timeline(chat)
-      expect(events.map(({ at, ...line }) => line)).toEqual(rows.filter(line => line.text.trim()))
+      expect(events.map(({ id, me, text }) => ({ id, me, text }))).toEqual(rows.filter(line => line.text.trim()))
       const schedule = frames({ chat, boxes: events, duration })
       const times = new Set(schedule.map(frame => frame.at))
       for (const [i, event] of events.entries()) {
@@ -79,7 +79,7 @@ test("playback skips blanks, preserves order and keeps GIF frames within 5 ms of
 })
 
 test("migration keeps every customized draft attached to its example and selects the right one", () => {
-  fc.assert(
+  void fc.assert(
     fc.property(fc.boolean(), fc.integer({ min: 0, max: 5 }), lines, (v2, selected, rows) => {
       const drafts = examples.map(({ chat, name }) => ({ ...chat, stamp: name, lines: rows }))
       const [table, room, shortcut, ocean, bean, blank] = drafts
