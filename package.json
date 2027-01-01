@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "build:production": "bun run build --base=https://bubbles.christianrotzoll.com/",
     "deploy": "cf deploy dist",
-    "fmt": "oxfmt .",
+    "fmt": "oxfmt --write .",
     "lint": "oxlint --type-aware --deny-warnings .",
     "typecheck": "tsc --noEmit",
     "test": "bun test && bun run test:tear --seed 23 --runs 100",
