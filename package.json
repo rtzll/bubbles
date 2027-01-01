@@ -9,7 +9,7 @@
     "build:production": "bun run build --base=https://bubbles.christianrotzoll.com/",
     "deploy": "cf deploy dist",
     "fmt": "oxfmt --write .",
-    "lint": "oxlint --type-aware --deny-warnings .",
+    "lint": "effect-tsgo oxlint --type-aware --deny-warnings .",
     "typecheck": "tsc --noEmit",
     "test": "bun test && bun run test:tear --seed 23 --runs 100",
     "test:tear": "bun run --bun tear test tests/*.tear.ts",
