@@ -202,6 +202,9 @@ export default test<Action, { last: Last }, { bubbles: typeof bubbles }>({
       case "Add":
         assert(model.time === null && !model.playing, "editing stops playback")
         break
+      default:
+        // Other messages only need the shared invariants above.
+        break
     }
   },
 })

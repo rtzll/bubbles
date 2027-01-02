@@ -23,12 +23,12 @@ function edited(model: State, chat: Chat, undoable = false): State {
   }
 }
 
-const focus = (ref: Renderer.Ref<any>) => HtmlCommand.focus(ref, () => Component.noop)
+const focus = <N extends HTMLElement>(ref: Renderer.Ref<N>) => HtmlCommand.focus(ref, () => Component.noop)
 
 // The message Undo brings back, so the keyboard can follow it.
 function restored(chat: Chat, previous: Chat) {
   const line = previous.lines.find(l => !chat.lines.some(c => c.id === l.id)) ?? previous.lines[0]
-  return line ? field(line.id) : firstMessage
+  return line ? focus(field(line.id)) : focus(firstMessage)
 }
 
 function updateLine(model: State, id: number, patch: Partial<Line>) {
@@ -84,7 +84,7 @@ export const App = Html.component({
       const next = edited($.model, { ...chat, lines }, true)
       if (!toward) return next
       const line = toward === "previous" ? (lines[index - 1] ?? lines[0]) : (lines[index] ?? lines[index - 1])
-      return $.set(next).run(focus(line ? field(line.id) : firstMessage))
+      return $.set(next).run(line ? focus(field(line.id)) : focus(firstMessage))
     },
     Move: ({ model }, { id, index, flip }) => {
       const chat = current(model)
@@ -104,8 +104,8 @@ export const App = Html.component({
       const chat = current($.model)
       const previous = $.model.previous ?? chat
       const next = edited($.model, previous)
-      const target = $.model.moved === null ? restored(chat, previous) : field($.model.moved)
-      return message.focus ? $.set(next).run(focus(target)) : next
+      if (!message.focus) return next
+      return $.set(next).run($.model.moved === null ? restored(chat, previous) : focus(field($.model.moved)))
     },
     Stamp: ($, message) => {
       const next = edited($.model, { ...current($.model), stamp: "Today" })

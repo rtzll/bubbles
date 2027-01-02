@@ -22,7 +22,7 @@ import {
   X,
   type IconNode,
 } from "lucide"
-import { type H, State, Msg, Format, current, field, firstMessage, stampField, thumbnail } from "./state"
+import { type H, State, Msg, type Format, current, field, firstMessage, stampField, thumbnail } from "./state"
 import { Chat, type Line, examples, sameChat, timeline } from "./chat"
 import { draw, layout, width, type Scene } from "./render"
 import { Drag } from "./drag"
