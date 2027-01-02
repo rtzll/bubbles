@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { initial, examples, migrateLibrary, sameChat, timeline } from "../src/chat"
 import { wrap } from "../src/render"
 import { frames } from "../src/export"
+import { requiredAt } from "./requiredAt"
 
 test("the carousel starts with the wine joke in light mode and alternates themes", () => {
   expect(examples.map(e => e.name)).toEqual([
@@ -16,7 +17,8 @@ test("the carousel starts with the wine joke in light mode and alternates themes
 })
 
 test("existing libraries open on the light table joke and retain each edited draft", () => {
-  const [table, room, shortcut, ocean, bean, blank] = examples.map(e => e.chat)
+  const [{ chat: table }, { chat: room }, { chat: shortcut }, { chat: ocean }, { chat: bean }, { chat: blank }] =
+    examples
   const drafts = [bean, { ...table, dark: true }, shortcut, room, { ...ocean, dark: false }, blank]
   const defaults = migrateLibrary({ current: 0, drafts })
   expect(defaults.current).toBe(0)
@@ -25,8 +27,8 @@ test("existing libraries open on the light table joke and retain each edited dra
   drafts[5] = { ...blank, lines: initial.lines }
   const edited = migrateLibrary({ current: 0, drafts })
   expect(edited.current).toBe(4)
-  expect(edited.drafts[4].stamp).toBe("Custom")
-  expect(edited.drafts[5].lines).toEqual(initial.lines)
+  expect(requiredAt(edited.drafts, 4).stamp).toBe("Custom")
+  expect(requiredAt(edited.drafts, 5).lines).toEqual(initial.lines)
   drafts.splice(4, 0, initial)
   drafts[3] = { ...room, dark: false }
   expect(migrateLibrary({ current: 4, drafts })).toEqual({ current: 0, drafts: edited.drafts })
@@ -56,18 +58,21 @@ test("typing starts after the previous message, even for short replies", () => {
   const lines = ["A", "B", " "].map((text, id) => ({ id, me: false, text }))
   const { events, duration } = timeline({ ...initial, lines })
   expect(events).toHaveLength(2)
-  expect(events[0].at).toBe(0)
-  expect(events[1].at - 800).toBeGreaterThan(0)
-  expect(duration - events[1].at).toBeGreaterThan(2000)
+  const second = requiredAt(events, 1)
+  expect(requiredAt(events, 0).at).toBe(0)
+  expect(second.at - 800).toBeGreaterThan(0)
+  expect(duration - second.at).toBeGreaterThan(2000)
 })
 
 test("GIF holds pauses and omits typing frames when disabled", () => {
   const { events: boxes, duration } = timeline(initial)
   const times = frames({ chat: initial, boxes, duration }).map(frame => frame.at)
   expect(times[0]).toBe(0)
-  expect(times).toContain(boxes[1].at - 800)
-  expect(times.every((t, i) => !i || t > times[i - 1])).toBe(true)
-  expect(frames({ chat: { ...initial, typing: false }, boxes, duration })[1].at).toBe(boxes[1].at)
+  const second = requiredAt(boxes, 1)
+  expect(times).toContain(second.at - 800)
+  expect(times.every((t, i) => !i || t > requiredAt(times, i - 1))).toBe(true)
+  const withoutTyping = frames({ chat: { ...initial, typing: false }, boxes, duration })
+  expect(requiredAt(withoutTyping, 1).at).toBe(second.at)
 })
 
 test("empty fields can be edited but do not appear in playback or exports", () => {

@@ -23,7 +23,7 @@ import {
   type IconNode,
 } from "lucide"
 import { type H, State, Msg, type Format, current, field, firstMessage, stampField, thumbnail } from "./state"
-import { Chat, type Line, examples, sameChat, timeline } from "./chat"
+import { Chat, type Line, exampleAt, sameChat, timeline } from "./chat"
 import { draw, layout, width, type Scene } from "./render"
 import { Drag } from "./drag"
 import { Save } from "./drafts"
@@ -320,7 +320,9 @@ function positionFields(sheet: HTMLElement, scene: Scene) {
   sheet.style.setProperty("--size", units(scene.chat.size))
   sheet.style.setProperty("--leading", units(scene.leading))
   sheet.querySelectorAll<HTMLElement>(".bubble").forEach((field, i) => {
-    const { x, y, w, h } = scene.boxes[i]
+    const box = scene.boxes[i]
+    if (!box) throw new RangeError(`Missing bubble layout at index ${i}`)
+    const { x, y, w, h } = box
     Object.assign(field.style, { left: units(x), top: units(y), width: units(w), height: units(h) })
   })
 }
@@ -409,7 +411,7 @@ function carousel(h: H, s: State) {
       })
       .children(
         drafts.map((chat, i) => {
-          const { name, chat: original } = examples[i]
+          const { name, chat: original } = exampleAt(i)
           const selected = i === index
           return h.div
             .key(name)

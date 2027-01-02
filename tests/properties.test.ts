@@ -3,6 +3,7 @@ import * as fc from "fast-check"
 import { examples, initial, migrateLibrary, timeline } from "../src/chat"
 import { frames } from "../src/export"
 import { wrap } from "../src/render"
+import { requiredAt } from "./requiredAt"
 
 const seed = Number(process.env.PBT_SEED ?? 23)
 // The stress run raises every case count.
@@ -20,9 +21,12 @@ test("long words wrap only at grapheme boundaries, even in narrow bubbles", () =
       const rows = wrap(letters.join(""), s => s.length <= width)
       let offset = 0
       for (const row of rows) {
-        let expected = letters[offset++]
-        while (offset < letters.length && expected.length + letters[offset].length <= width) {
-          expected += letters[offset++]
+        let expected: string = requiredAt(letters, offset++)
+        while (offset < letters.length) {
+          const next = requiredAt(letters, offset)
+          if (expected.length + next.length > width) break
+          expected += next
+          offset++
         }
         expect(row).toBe(expected)
       }
@@ -66,7 +70,7 @@ test("playback skips blanks, preserves order and keeps GIF frames within 5 ms of
       for (const [i, event] of events.entries()) {
         expect(times.has(event.at)).toBe(true)
         if (i) {
-          expect(event.at - events[i - 1].at).toBeGreaterThan(800)
+          expect(event.at - requiredAt(events, i - 1).at).toBeGreaterThan(800)
           expect(times.has(event.at - 800)).toBe(typing && !event.me)
         }
       }
@@ -88,8 +92,9 @@ test("migration keeps every customized draft attached to its example and selects
     fc.property(fc.boolean(), fc.integer({ min: 0, max: 5 }), lines, (v2, selected, rows) => {
       const drafts = examples.map(({ chat, name }) => ({ ...chat, stamp: name, lines: rows }))
       const [table, room, shortcut, ocean, bean, blank] = drafts
+      if (!table || !room || !shortcut || !ocean || !bean || !blank) throw new Error("Expected all six drafts")
       const old = [bean, table, shortcut, room, ...(v2 ? [initial] : []), ocean, blank]
-      const current = old.indexOf(drafts[selected])
+      const current = old.indexOf(requiredAt(drafts, selected))
       expect(migrateLibrary({ drafts: old, current })).toEqual({ drafts, current: selected })
     }),
   )

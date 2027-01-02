@@ -8,6 +8,7 @@ import { App } from "../src/app"
 import { defaults, initial, timeline } from "../src/chat"
 import { ExportFailed, Share } from "../src/export"
 import { current, Msg } from "../src/state"
+import { requiredAt } from "./requiredAt"
 
 const host = Layer.mergeAll(
   TestHost.layer(),
@@ -53,7 +54,7 @@ test("only an active preview consumes animation frames", () =>
     expect(play.root.model()?.time).toBe(32)
     yield* play.click(button("Stop playback"))
     expect(play.root.model()?.time).toBeNull()
-    yield* play.expect(field(1)).toHaveValue(initial.lines[0].text)
+    yield* play.expect(field(1)).toHaveValue(requiredAt(initial.lines, 0).text)
   }).pipe(Effect.scoped, Effect.provide(host), Effect.runPromise))
 
 test("a long frame reaches the end exactly once and later frames stay idle", () =>

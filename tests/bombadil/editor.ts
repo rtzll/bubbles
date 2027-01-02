@@ -99,12 +99,13 @@ const drags = clicks("textarea:not(:focus)").flatMap(action => {
   const { x, y } = action.Click.point
   if (typeof x !== "number" || typeof y !== "number") return []
   const { width, height } = viewport.current
-  return [
+  const offsets: [number, number][] = [
     [0, 90],
     [0, -90],
     [145, 0],
     [-145, 0],
   ]
+  return offsets
     .map(([dx, dy]) => ({ x: x + dx, y: y + dy }))
     .filter(to => to.x >= 0 && to.x < width && to.y >= 0 && to.y < height)
     .map(to => ({ MouseDrag: { from: { x, y }, to, steps: 6, delayMillis: 10 } }))

@@ -24,6 +24,9 @@ function attach(sheet: HTMLElement, send: (msg: typeof Msg.Type) => void) {
     const start = rows.indexOf(bubble)
     const rects = rows.map(r => r.getBoundingClientRect())
     const rect = rects[start]
+    const first = rects[0]
+    const last = rects.at(-1)
+    if (!rect || !first || !last) return
     const bounds = sheet.getBoundingClientRect()
     const source = sheet.querySelector("canvas")!
     const scale = source.width / bounds.width
@@ -33,7 +36,7 @@ function attach(sheet: HTMLElement, send: (msg: typeof Msg.Type) => void) {
     let flip = false
     const listeners = new AbortController()
 
-    function move(e: PointerEvent) {
+    const move = (e: PointerEvent) => {
       if (e.pointerId !== event.pointerId) return
       const dx = e.clientX - event.clientX
       const dy = e.clientY - event.clientY
@@ -72,8 +75,8 @@ function attach(sheet: HTMLElement, send: (msg: typeof Msg.Type) => void) {
       target = rects.filter((r, i) => i !== start && r.top + r.height / 2 < center).length
       flip = target === start && (bubble.classList.contains("me") ? -dx : dx) > bounds.width * 0.24
       const gap = target > start ? target + 1 : target
-      const above = rects[gap - 1]?.bottom ?? rects[0].top - 12
-      const below = rects[gap]?.top ?? rects[rects.length - 1].bottom + 12
+      const above = rects[gap - 1]?.bottom ?? first.top - 12
+      const below = rects[gap]?.top ?? last.bottom + 12
       mark.style.top = Math.round((above + below) / 2 - 1) + "px"
       mark.style.width = bounds.width - 32 + "px"
       mark.style.left = bounds.left + 16 + "px"

@@ -46,5 +46,8 @@ export const stampField = Html.ref("stamp", "input")
 export const firstMessage = Html.ref("first", "button")
 export const thumbnail = (index: number) => Html.ref("example-" + index, "button")
 export function current(s: State) {
-  return s.library.drafts[s.library.current]
+  const { drafts, current } = s.library
+  const draft = drafts[current]
+  if (!draft) throw new RangeError(`Missing current draft at index ${current}`)
+  return draft
 }

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises"
 import { expect, test, type Page } from "@playwright/test"
 import { decompressFrames, parseGIF } from "gifuct-js"
 import { PNG } from "pngjs"
+import { requiredAt } from "../requiredAt"
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true })
 const option = (page: Page, name: string) => page.getByRole("menuitem", { name, exact: true })
@@ -51,7 +52,7 @@ test("looping GIF reveals the reply and respects double speed to the nearest cen
   )
   const frames = decompressFrames(gif, true)
   expect(frames).toHaveLength(6)
-  const reply = (index: number) => frames[index].patch[(172 * 780 + 60) * 4]
+  const reply = (index: number) => requiredAt(requiredAt(frames, index).patch, (172 * 780 + 60) * 4)
   expect(reply(0)).toBe(255)
   expect(reply(5)).toBeLessThan(245)
   // Two short messages on opposite sides, then a 2400ms hold.

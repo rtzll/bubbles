@@ -6,6 +6,7 @@ import { App } from "../src/app"
 import { type Chat, defaults, examples, timeline } from "../src/chat"
 import { loadLibrary, saveChanges } from "../src/drafts"
 import { current, Msg, type State } from "../src/state"
+import { requiredAt } from "./requiredAt"
 
 // The real reducer over a store that can fill up at any moment, with playback
 // driven by explicit frames and reloads at any point.
@@ -155,7 +156,7 @@ export default test<Action, { last: Last }, { bubbles: typeof bubbles }>({
     if (msg._tag !== "Choose") {
       for (const [i, draft] of model.library.drafts.entries()) {
         if (i !== before.model.library.current) {
-          expect(draft, "only the open draft changes").toEqual(before.model.library.drafts[i])
+          expect(draft, "only the open draft changes").toEqual(requiredAt(before.model.library.drafts, i))
         }
       }
     }
@@ -169,7 +170,7 @@ export default test<Action, { last: Last }, { bubbles: typeof bubbles }>({
         expect(model.previous, "a move can be undone").toEqual(chat)
         break
       case "Reset":
-        expect(current(model), "reset restores the example").toEqual(examples[model.library.current].chat)
+        expect(current(model), "reset restores the example").toEqual(requiredAt(examples, model.library.current).chat)
         expect(model.previous, "a reset can be undone").toEqual(chat)
         break
       case "Undo":

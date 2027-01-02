@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 import { Command, Component, type Renderer } from "effect/ui"
 import { Html, HtmlCommand, HtmlSubscription } from "effect/ui/html"
-import { type Chat, type Line, examples, Library, timeline } from "./chat"
+import { type Chat, type Line, exampleAt, Library, timeline } from "./chat"
 import { Share } from "./export"
 import { current, field, firstMessage, Msg, stampField, State, thumbnail } from "./state"
 import { view } from "./view"
@@ -90,14 +90,15 @@ export const App = Html.component({
       const chat = current(model)
       const lines = [...chat.lines]
       const from = lines.findIndex(l => l.id === id)
-      if (from < 0 || !lines[index]) return model
-      const [line] = lines.splice(from, 1)
+      const line = lines[from]
+      if (!line || !lines[index]) return model
+      lines.splice(from, 1)
       lines.splice(index, 0, flip ? { ...line, me: !line.me } : line)
       return { ...edited(model, { ...chat, lines }, true), moved: id }
     },
     Reset: ($, message) => {
       const index = $.model.library.current
-      const next = edited($.model, examples[index].chat, true)
+      const next = edited($.model, exampleAt(index).chat, true)
       return message.focus ? $.set(next).run(focus(thumbnail(index))) : next
     },
     Undo: ($, message) => {

@@ -68,7 +68,13 @@ export const examples = [
     me("bring the yellow ball 🎾"),
   ]),
   example("Blank conversation", "", []),
-]
+] as const
+
+export function exampleAt(index: number) {
+  const entry = examples[index]
+  if (!entry) throw new RangeError(`Missing example at index ${index}`)
+  return entry
+}
 
 export const initial = examples[0].chat
 export const sameChat = Schema.toEquivalence(Chat)
@@ -81,15 +87,17 @@ export const defaults: Library = { current: 0, drafts: examples.map(e => e.chat)
 export function migrateLibrary(saved: Library): Library {
   const v2 = saved.drafts.length === 7
   const slots = v2 ? [1, 3, 2, 5, 0, 6] : [1, 3, 2, 4, 0, 5]
+  let current = 0
   const drafts = slots.map((slot, index) => {
     const draft = saved.drafts[slot]
-    const original = examples[index].chat
+    if (!draft) throw new RangeError(`Missing saved draft at index ${slot}`)
+    const original = exampleAt(index).chat
     // Refresh the theme of unedited templates, preserving custom conversations.
     const oldDark = slot === 1 || (slot === 3 && !v2)
-    return sameChat(draft, { ...original, dark: oldDark }) ? original : draft
+    const migrated = sameChat(draft, { ...original, dark: oldDark }) ? original : draft
+    if (slot === saved.current && !sameChat(migrated, original)) current = index
+    return migrated
   })
-  const selected = slots.indexOf(saved.current)
-  const current = selected >= 0 && !sameChat(drafts[selected], examples[selected].chat) ? selected : 0
   return { current, drafts }
 }
 

@@ -3,6 +3,7 @@ import { Effect, Stream } from "effect"
 import { KeyValueStore } from "effect/persistence"
 import { defaults, initial } from "../src/chat"
 import { draftKey, loadLibrary, saveChanges } from "../src/drafts"
+import { requiredAt } from "./requiredAt"
 
 test("the schema store round-trips the current selection and edits", () =>
   Effect.gen(function* () {
@@ -42,5 +43,5 @@ test("blocked storage still opens the editor and warns once for repeated write f
     expect(yield* loadLibrary).toEqual(defaults)
     const notices = yield* Stream.runCollect(saveChanges(Stream.make(defaults, defaults)))
     expect(notices).toHaveLength(1)
-    expect(notices[0].text).toContain("Couldn’t save")
+    expect(requiredAt(notices, 0).text).toContain("Couldn’t save")
   }).pipe(Effect.provide(blocked), Effect.runPromise))

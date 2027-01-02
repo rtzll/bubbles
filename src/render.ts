@@ -94,8 +94,10 @@ export function draw(
   const received = chat.dark ? "#2d2d30" : "#e9e9eb"
   const sent = chat.green ? "#34c759" : "#087ffa"
   if (chat.stamp.trim()) {
-    const [day, ...rest] = chat.stamp.trim().split(" ")
-    const suffix = rest.length ? " " + rest.join(" ") : ""
+    const stamp = chat.stamp.trim()
+    const space = stamp.indexOf(" ")
+    const day = space < 0 ? stamp : stamp.slice(0, space)
+    const suffix = stamp.slice(day.length)
     ctx.fillStyle = chat.dark ? "#b4b4ba" : "#73737a"
     ctx.font = `400 12px ${family}`
     const suffixWidth = ctx.measureText(suffix).width
